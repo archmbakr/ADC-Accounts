@@ -9448,7 +9448,7 @@ h3+table,h3+div{break-before:avoid;page-break-before:avoid}
 table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td,table.pg>tfoot>tr>td,table.pg>tbody>tr>td{border:0;padding:0;text-align:inherit;vertical-align:top}
 @media print{table.pg>thead>tr>td{height:9mm}table.pg>thead>tr>td.rh{height:auto;padding:9mm 10mm 0}table.pg>tfoot>tr>td{height:1mm}table.pg>tbody>tr>td{padding:0 10mm}.rep-sc{display:none}}
 @media screen{.rep-sc{display:block}}
-tr.sec-h td{background:color-mix(in srgb,${R&&R.color?R.color:'#5b7aa8'} 14%,#fff);font-weight:700;text-align:right}table.sec-t{break-before:page;page-break-before:always}tr.oc-sub td{background:#fafafa;color:#444;font-size:.92em}
+tr.sec-h td{background:color-mix(in srgb,${R&&R.color?R.color:'#5b7aa8'} 14%,#fff);font-weight:700;text-align:right}table.sec-t{break-before:page;page-break-before:always}table.sec-t tr.sub-t td{background:color-mix(in srgb,${R&&R.color?R.color:'#5b7aa8'} 30%,#fff);font-weight:700}tr.oc-sub td{background:#fafafa;color:#444;font-size:.92em}
 @media screen{table.pg>thead,table.pg>tfoot{display:none}}
 table.pg>tfoot{display:table-footer-group}
 </style></head><body>
@@ -9767,7 +9767,9 @@ const ocSrc=(T,sec,part)=>{const v=(sec&&sec.parts&&sec.parts[part])||(T&&T.data
 /* ---------- الحركات (فواتير المخزن، المرتجعات، المصروفات) ---------- */
 function ocTypeOf(it){const t=(typeof itType==='function'&&itType(it))||(typeof itGuess==='function'&&itGuess(it))||'';return t==='sup'||t==='lab'||t==='srv'?t:(/توريد/.test(it||'')?'sup':'srv')}
 /* وصف السطر للطباعة والإكسل: اسم المورد اللي في آخر الوصف بيتشال من بند التوريدات */
-const ocPrDesc=l=>{const d=String(l.desc||'');if(l.part!=='sup')return d;const i=d.lastIndexOf(' — ');return i>0?d.slice(0,i):d};
+const ocPrDesc=l=>{const d=String(l.desc||'');
+  if(l.src&&l.who){const t=' — '+l.who;return d.endsWith(t)?d.slice(0,d.length-t.length):d}
+  if(l.part!=='sup')return d;const i=d.lastIndexOf(' — ');return i>0?d.slice(0,i):d};
 function ocInvDesc(it,no,date,inv,sup){return (it&&no?'فاتورة '+it+' رقم ('+no+')':'فاتورة'+(inv?' رقم '+inv:''))+' بتاريخ ('+ocDmy(date)+')'+(sup?' — '+sup:'')}
 function ocMoves(site,P,T){
   const sid=site.id,pf=igPfOfSite(site.id),co=ocCoSet(sid),out=[],secs=(P&&P.data.secs)||[];
@@ -9776,7 +9778,7 @@ function ocMoves(site,P,T){
   if(typeof SO!=='undefined'&&SO.d){
     const nos=soInvNos(sid);
     for(const x of accInvs({ids:new Set([sid])})){const it=x.sitem||'';if(it&&co.has(regNormK(it)))continue;const g=it?igOf(it,pf):'',s=secOf(g);if(!use(s,'sup','inv'))continue;const no=nos.get(x.k)||0;
-      out.push({key:'i:'+x.k,kind:'inv',date:x.date,no,item:it,who:x.sup,val:r2(x.due),bad:!!(x.bad||x.pend),why:x.pend?'مورد بانتظار التسجيل':x.bad?'صنف من غير سعر':'',px:x.lines.some(m=>(m.data||{}).pxFlag&&!(m.data||{}).pxOk),ids:x.lines.map(m=>m.id),g,s:s?s.id:'',part:'sup',desc:ocInvDesc(it,no,x.date,x.inv,x.sup)})}
+      out.push({key:'i:'+x.k,kind:'inv',date:x.date,no,item:it,who:x.sup,val:r2(x.due),bad:!!(x.bad||x.pend),why:x.pend?'مورد بانتظار التسجيل':x.bad?'صنف من غير سعر':'',px:x.lines.some(m=>(m.data||{}).pxFlag&&!(m.data||{}).pxOk),ids:x.lines.map(m=>m.id),g,s:s?s.id:'',part:'sup',desc:ocInvDesc(it,no,x.date,x.inv,x.sup),mk:n=>ocInvDesc(it,n,x.date,x.inv,x.sup)})}
     for(const c of accCrs({ids:new Set([sid])})){const it=c.sitem||'';if(it&&co.has(regNormK(it)))continue;const g=it?igOf(it,pf):'',s=secOf(g);if(!use(s,'sup','inv'))continue;
       out.push({key:'c:'+c.k+'|'+c.date+'|'+soNorm(c.sup)+'|'+soNorm(c.inv||c.ref||'')+'|'+c.val,kind:'cr',date:c.date,item:it,who:c.sup,val:-r2(c.val),bad:!!(c.bad||c.pend),why:c.pend?'مورد بانتظار التسجيل':c.bad?'صنف من غير سعر':'',g,s:s?s.id:'',part:'sup',
         desc:(c.k==='ret'?'مرتجع':'إشعار خصم')+(c.ref||c.inv?' على فاتورة '+(c.ref||c.inv):'')+' بتاريخ ('+ocDmy(c.date)+')'+(c.sup?' — '+c.sup:'')})}
@@ -9855,22 +9857,22 @@ function ocConLines(site,P,T,lines){
 /* المسودة: البيان والقيمة ورقم الفاتورة بيتحدّثوا من الحركة نفسها */
 function ocRefresh(c,site,P,T){if(c.data.status==='approved')return;const M=new Map(ocMoves(site,P,T).map(m=>[m.key,m]));
   for(const l of c.data.lines||[]){if(!l.src||/^k:/.test(l.src))continue;const m=M.get(l.src);
-    if(!m){const any=/^e:/.test(l.src)?S.exp.some(e=>'e:'+e.id===l.src&&!e.deleted):/^i:/.test(l.src)&&typeof SO!=='undefined'&&SO.d?accInvs({ids:new Set([site.id])}).some(x=>'i:'+x.k===l.src):true;l.gone=!any;continue}l.gone=false;l.rate=m.val;
-    if(m.kind==='inv'){l.curNo=m.no;if(!l.descSet)l.desc=m.desc;l.numNote=l.srcNo&&m.no&&l.srcNo!==m.no&&l.srcCert?'كانت رقم ('+l.srcNo+') في المستخلص رقم '+l.srcCert:''}
+    if(!m){const any=/^e:/.test(l.src)?S.exp.some(e=>'e:'+e.id===l.src&&!e.deleted):/^i:/.test(l.src)&&typeof SO!=='undefined'&&SO.d?accInvs({ids:new Set([site.id])}).some(x=>'i:'+x.k===l.src):true;l.gone=!any;continue}l.gone=false;l.stVal=m.val;l.who=m.who||'';if(!l.valSet)l.rate=m.val;
+    if(m.kind==='inv'){l.curNo=m.no;if(!l.descSet)l.desc=l.noOv&&m.mk?m.mk(l.noOv):m.desc;l.numNote=l.srcNo&&m.no&&String(l.srcNo)!==String(m.no)&&l.srcCert?'كانت رقم ('+l.srcNo+') في المستخلص رقم '+l.srcCert:''}
     else if(!l.descSet)l.desc=m.desc}}
-function ocLineFromMove(m){return {id:'l'+newId(),s:m.s,part:m.part,src:m.key,desc:m.desc,unit:m.kind==='exp'?'':'فاتورة',cq:1,rate:m.val,prevQ:0,totQ:1,pct:100,srcNo:m.no||null}}
+function ocLineFromMove(m){return {id:'l'+newId(),s:m.s,part:m.part,src:m.key,who:m.who||'',stVal:m.val,desc:m.desc,unit:m.kind==='exp'?'':'فاتورة',cq:1,rate:m.val,prevQ:0,totQ:1,pct:100,srcNo:m.no||null}}
 async function ocNewCert(site){
   const P=ocProj(site.id);if(!P){flash('أنشئ ملف مستخلص المشروع أولًا.',1);return null}const T=ocTplOf(P),certs=ocCerts(site.id);
   if(certs.some(c=>c.data.status!=='approved')){flash('يوجد مستخلص مسودة لم يُعتمد بعد.',1);return null}
   const prev=certs[certs.length-1],fn=Math.floor(+OC.firstNo||0),manual=!prev&&OC.notFirst&&fn>1,no=prev?(+prev.data.no||0)+1:manual?fn:1,lines=[];
-  if(prev)for(const l of prev.data.lines||[]){const x={...l,prevQ:ocNum(l.totQ),prevPct:ocPct(l)};delete x.gone;delete x.numNote;delete x.qtySet;delete x.sub;if(l.shownNo!=null){x.srcNo=l.shownNo;x.srcCert=prev.data.no}delete x.shownNo;lines.push(x)}
+  if(prev)for(const l of prev.data.lines||[]){const x={...l,prevQ:ocNum(l.totQ),prevPct:ocPct(l)};delete x.gone;delete x.numNote;delete x.qtySet;delete x.sub;delete x.noOv;if(l.shownNo!=null){x.srcNo=l.shownNo;x.srcCert=prev.data.no}delete x.shownNo;lines.push(x)}
   for(const b of P.data.boq||[])if(!lines.some(l=>l.boq===b.id))lines.push({id:'l'+newId(),s:b.s,part:'lab',boq:b.id,...(b.no!=null&&b.no!==''?{no:b.no}:{}),desc:b.desc,unit:b.unit,cq:b.cq,rate:b.rate,prevQ:0,totQ:0,pct:100});
   ocConLines(site,P,T,lines);
   const row={id:'c'+newId(),kind:'cert',site_id:site.id,site_owner:ocOwnerOf(site),data:{no,date:today(),status:'draft',lines,vals:{},by:myBy(),at:Date.now(),...(manual?{manual:1}:{})}};
   ocRefresh(row,site,P,T);return await ocPut(row)?row:null}
 /* ---------- الصفحة ---------- */
 function ocTabs(site){const R=site?ocReview(site):null,P=site?ocProj(site.id):null,bq=P&&ocIsBoq(ocTplOf(P));
-  const T=[['certs','المستخلصات'],...(bq?[]:[['rev','المراجعة قبل المستخلص'+(R&&R.n&&!R.needStart?' <b class="neg">'+R.n+'</b>':'')]]),['proj','ملف المشروع'],...(bq?[]:[['co','مصاريف الشركة']]),...(OC.tab==='tpl'?[['tpl','نماذج المستخلصات']]:[])];
+  const T=[['certs','المستخلصات'],...(bq?[]:[['rev','المراجعة قبل المستخلص'+(R&&R.n&&!R.needStart?' <b class="neg">'+R.n+'</b>':'')]]),...(bq?[]:[['tree','شجرة البنود']]),['proj','ملف المشروع'],...(bq?[]:[['co','مصاريف الشركة']]),...(OC.tab==='tpl'?[['tpl','نماذج المستخلصات']]:[])];
   if(bq&&(OC.tab==='rev'||OC.tab==='co'))OC.tab='certs';
   return `<div class="seg lists-tabs" role="tablist">${T.map(([k,t])=>`<button role="tab" data-oc="tab" data-v="${k}" aria-selected="${OC.tab===k}">${t}</button>`).join('')}</div>`}
 function ocRender(){
@@ -9887,6 +9889,7 @@ function ocRender(){
   else if(!site)body='<div class="blank"><h3>لا توجد مواقع لك.</h3></div>';
   else if(OC.tab==='co')body=ocCoTab(site);
   else if(OC.tab==='proj')body=ocProjTab(site);
+  else if(OC.tab==='tree'&&ocProj(site.id))body=ocTreeTab(site);
   else if(!ocProj(site.id))body=`<div class="card blank"><h3>لم يُنشأ ملف مستخلص المشروع لهذا الموقع بعد.</h3><p>ابدأ من «ملف المشروع»: اختر النموذج واكتب بيانات المالك والاستشاري، أو استورد آخر مستخلص من Excel.</p><div class="row" style="justify-content:center;gap:8px"><button class="primary" data-oc="tab" data-v="proj">ملف المشروع</button>${ocImpBtn()}</div>${ocImpCard(site)}</div>`;
   else if(OC.tab==='rev')body=ocRevTab(site);
   else body=ocCertTab(site);
@@ -9930,6 +9933,28 @@ function ocSharedHTML(d){if(!Array.isArray(d.shared))d.shared=ocClone(BQ_SH_DEF)
    <div class="tbl-wrap"><table class="oc-t"><thead><tr><th>الخامة</th><th>التوزيع</th><th>البنود</th><th>متوسط سعر التوريد</th><th>كلمات التعرف في التحليل</th><th>بكميات المستخلص: هالك مسموح ٪ · تخانة م2 · الفائض</th><th></th></tr></thead><tbody>
    ${d.shared.map((x,i)=>`<tr><td><input data-pe="shared.${i}.n" value="${esc(x.n||'')}" aria-label="اسم الخامة"></td><td><select data-pe="shared.${i}.m" aria-label="طريقة التوزيع"><option value="mat" ${(x.m||'mat')==='mat'?'selected':''}>بالتحليل</option><option value="exe" ${x.m==='exe'?'selected':''}>بنسبة المنفذ</option><option value="qty" ${x.m==='qty'?'selected':''}>بكميات المستخلص</option></select></td><td><input data-pe="shared.${i}.sc" value="${esc(x.sc||'')}" class="w-s" placeholder="كل البنود" title="فاضي = كل البنود، أو أرقام زي 4-13 أو 4,7,8" aria-label="نطاق البنود">${x.m==='exe'&&!String(x.sc||'').trim()?'<small class="neg" style="display:block">⚠ فاضي = كل البنود</small>':''}</td><td><input data-pe="shared.${i}.price" value="${esc(x.price??'')}" inputmode="decimal" class="w-n" placeholder="من التحليل" title="فاضي = سعر العنصر من تحليل كل بند"></td><td><input data-pe="shared.${i}.kw" value="${esc(x.kw||'')}" class="w-s" placeholder="مثال: حديد" aria-label="كلمات التعرف"></td><td><input data-pe="shared.${i}.ws" value="${esc(x.ws??'')}" inputmode="decimal" class="w-n" placeholder="0" title="هالك مسموح ٪ (بكميات المستخلص)" aria-label="هالك مسموح ٪"> <input data-pe="shared.${i}.th" value="${esc(x.th||'')}" class="w-s" placeholder="عادية 0.10 · مسلحة 0.20" title="تخانة بنود المتر المسطح (م3 لكل م2) — مثال: 5,6=0.10 ; 12,13=0.20. فاضي: العادية 0.10 والمسلحة 0.20" aria-label="تخانة بنود م2"> <select data-pe="shared.${i}.left" aria-label="الفائض"><option value="pend" ${x.left!=='waste'?'selected':''}>الفائض: لسه منزلتش</option><option value="waste" ${x.left==='waste'?'selected':''}>الفائض: هالك</option></select></td><td><button type="button" class="linkish" data-oc="shdel" data-i="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}
    </tbody></table></div><button type="button" class="ghost" data-oc="shadd">+ خامة مشتركة</button></details>`}
+/* شجرة البنود: ترتيب البنود العامة (أقسام ملف المشروع) + توزيع بنود المصروفات على الأجزاء */
+function ocTreeAssign(site,item,gname){const n=regNormK(item),mode=site.igMode||'';
+  if(mode==='boq')return 'التقسيم من مقايسة ملف المشروع — غيّره من «البنود العامة» في صفحة الموقع.';
+  if(mode==='own'){const G=igSiteGroups(site);for(const g of G){const has=(g.items||[]).some(x=>regNormK(x)===n),want=gname&&regNormK(g.name)===regNormK(gname);
+      if(has&&!want)igSiteSave(site,g,{items:(g.items||[]).filter(x=>regNormK(x)!==n)});else if(!has&&want)igSiteSave(site,g,{items:[...(g.items||[]),item]})}
+    if(gname&&!G.some(g=>regNormK(g.name)===regNormK(gname)))igSiteNew(site,gname,[item]);return ''}
+  igAssign(item,gname);return ''}
+function ocTreeTab(site){
+  const P=ocProj(site.id),secs=(P&&P.data.secs)||[],pf=igPfOfSite(site.id),G=igGroups(pf),its=(typeof siteItems==='function'?siteItems(site.id):regNames('items').map(x=>x.name)).filter(Boolean);
+  const gOf=n=>{const k=regNormK(n);const g=G.find(g=>(g.items||[]).some(x=>regNormK(x)===k));return g?regNormK(g.name):''};
+  const secOfG=new Map(secs.filter(x=>x.g).map(x=>[regNormK(x.g),x]));
+  const pName=p=>(OC_PARTS.find(z=>z[0]===p)||[])[1]||p;
+  const sel=(it,cur,sid)=>`<select data-tmv="${esc(it)}" aria-label="نقل ${esc(it)}" style="width:auto;font-size:12px"><option value="">انقل إلى ▾</option><optgroup label="جزء">${OC_PARTS.filter(z=>z[0]!==cur).map(([p,l])=>`<option value="p:${p}">${l}</option>`).join('')}</optgroup><optgroup label="بند عام">${secs.filter(x=>x.g&&x.id!==sid).map(x=>`<option value="s:${esc(x.g)}">${esc(x.g)}</option>`).join('')}${sid?'<option value="s:">من غير بند عام</option>':''}</optgroup></select>`;
+  const chip=(it,sid)=>{const t=ocTypeOf(it);return `<div class="chip" style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="flex:1">${esc(it)}</span>${sel(it,t,sid)}</div>`};
+  const cards=secs.map((x,i)=>{const mine=its.filter(n=>x.g&&gOf(n)===regNormK(x.g));
+    return `<div class="card" style="margin-bottom:10px"><div class="row" style="gap:8px;align-items:center"><b style="min-width:2em">${i+1}</b><b style="flex:1">${esc(x.g||x.title||'')}</b>${i>0?`<button type="button" class="ghost" data-oc="tsup" data-i="${i}" aria-label="فوق">↑</button>`:''}${i<secs.length-1?`<button type="button" class="ghost" data-oc="tsdn" data-i="${i}" aria-label="تحت">↓</button>`:''}</div>
+     ${x.g?'':'<p class="note">القسم ده مش مربوط ببند عام — اربطه من «ملف المشروع».</p>'}
+     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px">${OC_PARTS.map(([p,l])=>`<div style="border:1px dashed var(--line);border-radius:8px;padding:6px 8px;min-height:60px"><div class="note"><b>${l}</b></div>${mine.filter(n=>ocTypeOf(n)===p).map(n=>chip(n,x.id)).join('')||'<span class="note">—</span>'}</div>`).join('')}</div></div>`}).join('');
+  const free=its.filter(n=>!secOfG.has(gOf(n)));
+  return `<div class="card"><div class="sec-h">شجرة البنود — ${esc(site.name)}</div><p class="note">رتّب البنود العامة بالأسهم (نفس ترتيبها في المستخلص). كل بند مصروفات تقدر تنقله لجزء تاني (مصنعيات / توريدات / نقل ومصاريف أخرى) أو لبند عام تاني. نوع البند بيتغير في كل المواقع.</p></div>
+   ${cards||'<div class="card"><p class="note">لا توجد بنود عامة في ملف المشروع بعد.</p></div>'}
+   <div class="card" style="background:var(--warn-bg,#fbf3e8)"><b>بنود من غير بند عام (${free.length})</b> <span class="note">— مش هتظهر في المستخلص لحد ما تنقلها</span>${free.map(n=>chip(n,'')).join('')||'<p class="note">كل البنود متوزعة.</p>'}</div>`}
 function ocProjTab(site){
   const P=ocProj(site.id),tpls=ocTpls();
   if(!P&&!OC.pe){return `<div class="card"><div class="sec-h">إنشاء ملف مستخلص المشروع — ${esc(site.name)}</div><div class="row" style="gap:8px;align-items:center"><label for="ocNewTpl">النموذج</label><select id="ocNewTpl">${tpls.some(t=>ocIsBoq(t))?'':'<option value="__boq" selected>نموذج بالمقايسة (بنود فقط) — جديد</option>'}${tpls.slice().sort((a,b)=>ocIsBoq(b)-ocIsBoq(a)).map((t,i)=>`<option value="${esc(t.id)}" ${i===0&&ocIsBoq(t)?'selected':''}>${esc(t.data.name)}</option>`).join('')}</select><button type="button" class="primary" data-oc="pnew">إنشاء ملف المشروع</button></div>
@@ -10041,12 +10066,12 @@ function ocCertEdit(site,P,T,c0){
   const appr=c0.data.status==='approved',c=appr?c0:ocCeOf(c0);if(!appr&&!OC.dirty)ocRefresh(c,site,P,T);
   const K=ocCalc(c,P,T),R=ocReview(site),BQ=ocIsBoq(T),num=(l,f,w)=>appr?esc(l[f]??''):`<input data-cl="${esc(l.id)}|${f}" value="${esc(l[f]??'')}" inputmode="decimal" class="${w||'w-n'}" aria-label="${f}">`;
   const line=(l,code,grp,gi)=>{const isInv=/^[ic]:/.test(l.src||'');const note=[l.note,l.numNote].filter(Boolean).join(' — ');
-    return `<tr${l.gone?' class="bad"':''}><td class="n">${code}</td><td class="tl">${appr?esc(l.desc||''):`<textarea data-cl="${esc(l.id)}|desc" rows="${Math.max(1,Math.ceil(String(l.desc||'').length/34))}" class="w-d oc-ta" aria-label="البيان">${esc(l.desc||'')}</textarea>`}${l.gone?' <span class="neg">⚠ الحركة حُذفت</span>':''}${BQ&&l.boq&&(!appr||(l.sub&&l.sub.length))?`<div><button type="button" class="linkish" data-oc="invopen" data-id="${esc(l.id)}">${appr?'':'+ '}فواتير${l.sub&&l.sub.length?' ('+l.sub.length+')':''}</button></div>`:''}</td><td>${appr?esc(l.unit||''):`<input data-cl="${esc(l.id)}|unit" value="${esc(l.unit||'')}" class="w-s" aria-label="الوحدة">`}</td>
-     <td class="n">${num(l,'cq')}</td><td class="n">${isInv?fmt(ocNum(l.rate)):num(l,'rate')}</td><td class="n">${c.data.manual&&!appr&&!isInv?num(l,'prevQ'):esc(fmt(ocNum(l.prevQ)))}</td><td class="n">${num(l,'totQ')}</td><td class="n" id="occ_${esc(l.id)}">${fmt(r2(ocNum(l.totQ)-ocNum(l.prevQ)))}</td><td class="n">${num(l,'pct','w-p')}</td><td class="n b" id="ocv_${esc(l.id)}">${fmt(ocV(l))}</td>
+    return `<tr${l.gone?' class="bad"':''}><td class="n">${code}</td><td class="tl">${appr?esc(l.desc||''):`<textarea data-cl="${esc(l.id)}|desc" rows="${Math.max(1,Math.ceil(String(l.desc||'').length/34))}" class="w-d oc-ta" aria-label="البيان">${esc(l.desc||'')}</textarea>`}${l.gone?' <span class="neg">⚠ الحركة حُذفت</span>':''}${c.data.manual&&!appr&&/^i:/.test(l.src||'')?`<div class="note">رقم الفاتورة <input data-cl="${esc(l.id)}|noOv" value="${esc(l.noOv??l.curNo??'')}" class="w-s" inputmode="numeric" aria-label="رقم الفاتورة"></div>`:''}${BQ&&l.boq&&(!appr||(l.sub&&l.sub.length))?`<div><button type="button" class="linkish" data-oc="invopen" data-id="${esc(l.id)}">${appr?'':'+ '}فواتير${l.sub&&l.sub.length?' ('+l.sub.length+')':''}</button></div>`:''}</td><td>${appr?esc(l.unit||''):`<input data-cl="${esc(l.id)}|unit" value="${esc(l.unit||'')}" class="w-s" aria-label="الوحدة">`}</td>
+     <td class="n">${num(l,'cq')}</td><td class="n">${isInv&&appr?fmt(ocNum(l.rate)):num(l,'rate')+(l.src&&!appr&&l.valSet&&l.stVal!=null&&r2(ocNum(l.stVal))!==r2(ocNum(l.rate))?`<div class="note">${isInv?'قيمتها في المخزن':'قيمتها المسجّلة'}: ${fmt(ocNum(l.stVal))} <button type="button" class="linkish" data-oc="valreset" data-id="${esc(l.id)}">↺ رجّعها</button></div>`:'')}</td><td class="n">${c.data.manual&&!appr&&!isInv?num(l,'prevQ'):esc(fmt(ocNum(l.prevQ)))}</td><td class="n">${num(l,'totQ')}</td><td class="n" id="occ_${esc(l.id)}">${fmt(r2(ocNum(l.totQ)-ocNum(l.prevQ)))}</td><td class="n">${num(l,'pct','w-p')}</td><td class="n b" id="ocv_${esc(l.id)}">${fmt(ocV(l))}</td>
      <td class="tl">${appr?esc(note):`<input data-cl="${esc(l.id)}|note" value="${esc(l.note||'')}" class="w-m" aria-label="ملاحظات">${l.numNote?`<div class="note">${esc(l.numNote)}</div>`:''}`}</td>${appr?'':`<td>${grp&&gi>0?`<button type="button" class="linkish" data-oc="lup" data-id="${esc(l.id)}" aria-label="فوق">↑</button> `:''}${grp&&gi<grp.length-1?`<button type="button" class="linkish" data-oc="ldn" data-id="${esc(l.id)}" aria-label="تحت">↓</button> `:''}<button type="button" class="linkish" data-oc="ldel" data-id="${esc(l.id)}" aria-label="حذف السطر">✕</button></td>`}</tr>${BQ?ocInvRows(l,site,appr):''}`};
   const head=`<tr><th>م</th><th>البيان</th><th>الوحدة</th><th>كمية التعاقد</th><th>الفئة</th><th>سابق</th><th>إجمالي الحصر${appr?'':' ✎'}</th><th>حالي</th><th>نسبة التنفيذ %</th><th>الإجمالي</th><th>ملاحظات</th>${appr?'':'<th></th>'}</tr>`;
   const secHTML=x=>{const codes=ocCodes(x);if(!x.ls.length&&appr)return '';
-    return `<div class="oc-band">${x.i} — ${esc(x.s.g||x.s.title||'')}</div><div class="tbl-wrap"><table class="oc-t"><thead>${head}</thead><tbody>${BQ?x.ls.map(l=>line(l,codes[l.id])).join('')+(appr?'':ocNbRow(x.s.id,appr)):OC_PARTS.map(([p,pl])=>{const ls=x.ls.filter(l=>(l.part||'lab')===p);if(!ls.length&&appr)return '';return `<tr class="oc-part"><td colspan="${appr?11:12}">${pl}${appr?'':` <button type="button" class="linkish" data-oc="ladd" data-s="${esc(x.s.id)}" data-p="${p}">+ سطر</button> <button type="button" class="linkish" data-oc="mvopen" data-s="${esc(x.s.id)}" data-p="${p}">+ فواتير</button>`}</td></tr>${appr?'':ocMvPanel(c,site,P,T,x.s.id,p)}${ls.map((l,i)=>line(l,codes[l.id],ls,i)).join('')}`}).join('')}
+    return `<div class="oc-band">${x.i} — ${esc(x.s.g||x.s.title||'')}</div><div class="tbl-wrap"><table class="oc-t"><thead>${head}</thead><tbody>${BQ?x.ls.map(l=>line(l,codes[l.id])).join('')+(appr?'':ocNbRow(x.s.id,appr)):OC_PARTS.map(([p,pl])=>{const ls=x.ls.filter(l=>(l.part||'lab')===p);if(!ls.length&&appr)return '';return `<tr class="oc-part"><td colspan="${appr?11:12}">${pl} <span class="note" style="float:left;font-weight:400" id="ocpt_${esc(x.s.id)}_${p}">إجمالي الجزء: ${fmt(r2(ls.reduce((a,l)=>a+ocV(l),0)))}</span>${appr?'':` <button type="button" class="linkish" data-oc="ladd" data-s="${esc(x.s.id)}" data-p="${p}">+ سطر</button> <button type="button" class="linkish" data-oc="mvopen" data-s="${esc(x.s.id)}" data-p="${p}">+ فواتير</button>`}</td></tr>${appr?'':ocMvPanel(c,site,P,T,x.s.id,p)}${ls.map((l,i)=>line(l,codes[l.id],ls,i)).join('')}`}).join('')}
       <tr class="tot"><td colspan="9">إجمالي البند العام — ${esc(x.s.g||x.s.title||'')}</td><td class="n b" id="ocst_${esc(x.s.id)}">${fmt(x.tot)}</td><td colspan="${appr?1:2}"></td></tr></tbody></table></div>`};
   const filled=K.secs.filter(x=>x.ls.length),empty=K.secs.filter(x=>!x.ls.length&&x.s.id!=='__none');
   const cf=OC.conf&&OC.conf.id===c.id?`<div class="card" style="background:var(--danger-soft)"><b>عُدِّلت المسودة من «${esc(OC.conf.theirs.editBy||'مستخدم آخر')}»${OC.conf.theirs.editAt?' الساعة '+esc(stamp(OC.conf.theirs.editAt).slice(11)):''} بعد أن فتحتها أنت.</b><p>لم يُحفظ تعديلك حتى لا يمحو تعديله.</p><div class="row" style="gap:8px"><button type="button" class="primary" data-oc="cfnew">افتح النسخة الجديدة</button><button type="button" class="ghost" data-oc="cfmine">احفظ تعديلي فوقه</button></div></div>`:'';
@@ -10090,11 +10115,12 @@ function ocSumHTML(c,K,appr){
 /* تحديث الأرقام وإنت بتكتب من غير ما الصفحة تتعاد */
 function ocLive(){const site=S.sites.find(s=>s.id===OC.site),c=OC.ce;if(!site||!c)return;const P=ocProj(site.id),T=ocTplOf(P),K=ocCalc(c,P,T);
   for(const l of c.data.lines||[]){const a=document.getElementById('ocv_'+l.id),b=document.getElementById('occ_'+l.id);if(a)a.textContent=fmt(ocV(l));if(b)b.textContent=fmt(r2(ocNum(l.totQ)-ocNum(l.prevQ)))}
-  for(const x of K.secs){const e=document.getElementById('ocst_'+x.s.id);if(e)e.textContent=fmt(x.tot)}
+  for(const x of K.secs){const e=document.getElementById('ocst_'+x.s.id);if(e)e.textContent=fmt(x.tot);
+    for(const [p] of OC_PARTS){const q=document.getElementById('ocpt_'+x.s.id+'_'+p);if(q)q.textContent='إجمالي الجزء: '+fmt(r2(x.ls.filter(l=>(l.part||'lab')===p).reduce((a,l)=>a+ocV(l),0)))}}
   const sm=document.getElementById('ocSum');if(sm&&!sm.contains(document.activeElement))sm.innerHTML=ocSumHTML(c,K,false);}
 /* ---------- الطباعة و Excel ---------- */
 /* الطباعة والإكسل: سطور الفواتير والمصروفات المنزّلة (l.src) بتتجمّع في سطر واحد لكل جزء — تفاصيلها وقت الإعداد بس */
-function ocOutLines(ls){const src=ls.filter(l=>l.src),out=ls.filter(l=>!l.src);if(!src.length)return out;
+function ocOutLines(ls){return ls;const src=ls.filter(l=>l.src),out=ls.filter(l=>!l.src);if(!src.length)return out;
   const v=r2(src.reduce((a,l)=>a+ocV(l),0));out.push({id:'__agg',agg:true,desc:'فواتير ومصروفات حسب الكشف المرفق ('+src.length+')',unit:'',cq:'',rate:v,prevQ:'',totQ:1,_v:v,note:''});return out}
 function ocDocBody(c){
   const site=S.sites.find(s=>s.id===c.site_id)||{id:c.site_id,name:''},P=ocProj(c.site_id),T=ocTplOf(P),K=ocCalc(c,P,T),cols=(T&&T.data.cols)||{},on=k=>cols[k]!==false,m=v=>money0(v);
@@ -10236,12 +10262,18 @@ document.addEventListener('input',ev=>{const t=ev.target;if(S.sel!=='__ocert')re
     OC.dirty=true;render();return}
   if(t.dataset.sb&&OC.ce){const [id,sid,f]=t.dataset.sb.split('|'),l=(OC.ce.data.lines||[]).find(x=>x.id===id),q=l&&(l.sub||[]).find(x=>x.id===sid);if(!q)return;q[f]=t.value;OC.dirty=true;return}
   if(t.dataset.invck&&OC.ce){const [id,eid]=t.dataset.invck.split('|'),l=(OC.ce.data.lines||[]).find(x=>x.id===id);if(!l)return;const e=S.exp.find(x=>String(x.id)===eid);if(!e)return;l.sub=l.sub||[];const i=l.sub.findIndex(q=>String(q.eid)===eid);if(t.checked&&i<0)l.sub.push({id:'q'+newId(),eid:e.id,desc:ocExpDesc(e),q:'',v:amt(e)});else if(!t.checked&&i>=0)l.sub.splice(i,1);OC.dirty=true;render();return}
-  if(t.dataset.cl&&OC.ce){const [id,f]=t.dataset.cl.split('|'),l=(OC.ce.data.lines||[]).find(x=>x.id===id);if(!l)return;l[f]=t.value;if(f==='desc')l.descSet=true;if(f==='totQ')l.qtySet=true;OC.dirty=true;ocLive();return}
+  if(t.dataset.cl&&OC.ce){const [id,f]=t.dataset.cl.split('|'),l=(OC.ce.data.lines||[]).find(x=>x.id===id);if(!l)return;l[f]=t.value;if(f==='desc')l.descSet=true;if(f==='totQ')l.qtySet=true;if(f==='rate'&&l.src)l.valSet=true;
+    if(f==='noOv'){const v=String(t.value||'').trim();const nd=String(l.desc||'').replace(/رقم \([^)]*\)/,'رقم ('+v+')');const ta=document.querySelector('textarea[data-cl="'+CSS.escape(l.id+'|desc')+'"]');if(nd!==l.desc){l.desc=nd;if(ta)ta.value=nd}}
+    OC.dirty=true;ocLive();return}
   if(t.dataset.cv&&OC.ce){OC.ce.data.vals=OC.ce.data.vals||{};OC.ce.data.vals[t.dataset.cv]=t.value;OC.dirty=true;return}
   if(t.dataset.ce&&OC.ce){OC.ce.data[t.dataset.ce]=t.value;OC.dirty=true;return}
   if(t.dataset.pe&&OC.pe&&t.tagName==='INPUT'&&t.type!=='checkbox'){ocSetPath(OC.pe,t.dataset.pe,t.value);OC.dirty=true;return}
   if(t.dataset.te&&OC.te&&t.tagName==='INPUT'&&t.type!=='checkbox'){const p=t.dataset.te;ocSetPath(OC.te.data,p,p==='sigs'?t.value.split(/[،,]/).map(x=>x.trim()).filter(Boolean):t.value);return}});
 document.addEventListener('change',async ev=>{const t=ev.target;if(S.sel!=='__ocert')return;
+  if(t.dataset.tmv){const site=S.sites.find(x=>x.id===OC.site),v=t.value,it=t.dataset.tmv;if(!site||!v)return;
+    if(v[0]==='p'){if(!itSetType(it,v.slice(2)))flash('مش مسموح تعدّل نوع البند ده.',1)}
+    else{const e=ocTreeAssign(site,it,v.slice(2));if(e)flash(e,1)}
+    S.justSaved=true;render();return}
   if(t.id==='ocSite'){OC.site=t.value;OC.cur=null;OC.ce=null;OC.pe=null;OC.dirty=false;OC.imp=null;render();return}
   if(t.id==='ocCoCon'){OC.coCon=t.value;render();return}
   if(t.id==='ocImpOld'&&OC.imp){OC.imp.old=t.checked;return}
@@ -10354,6 +10386,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
     if(a==='invsum'){if(sub.some(q=>q.q===''||q.q==null)&&!confirm('فيه فواتير من غير كمية؛ هتتحسب بصفر. تكمل؟'))return;l.totQ=r2(ocNum(l.prevQ)+sub.reduce((t,q)=>t+ocNum(q.q),0));l.qtySet=true}
     else if(i>=0){if(a==='invdel')sub.splice(i,1);else{const j=i+(a==='invup'?-1:1);if(j>=0&&j<sub.length){const t=sub[i];sub[i]=sub[j];sub[j]=t}}}
     OC.dirty=true;render();return}
+  if((a==='tsup'||a==='tsdn')&&site){const P=ocProj(site.id);if(!P)return;const d=ocClone(P.data),i=+b.dataset.i,j=a==='tsup'?i-1:i+1;if(!d.secs||j<0||j>=d.secs.length)return;[d.secs[i],d.secs[j]]=[d.secs[j],d.secs[i]];if(await ocPut({...P,data:d}))render();return}
+  if(a==='valreset'&&OC.ce){const l=(OC.ce.data.lines||[]).find(x=>x.id===b.dataset.id);if(l){delete l.valSet;if(l.stVal!=null)l.rate=l.stVal;OC.dirty=true;render()}return}
   if(a==='ppauto'&&OC.ce){if(OC.ce.data.vals)delete OC.ce.data.vals[b.dataset.id];OC.dirty=true;render();return}
   if(a==='ladd'&&OC.ce){OC.ce.data.lines.push({id:'l'+newId(),s:b.dataset.s,part:b.dataset.p,desc:'',unit:'',cq:'',rate:0,prevQ:0,totQ:0,pct:100});OC.dirty=true;render();return}
   if(a==='ldel'&&OC.ce){const l=OC.ce.data.lines.find(x=>x.id===b.dataset.id);if(!l)return;if(ocNum(l.prevQ)&&!confirm('هذا السطر كان في مستخلص سابق. هل تحذفه من هذا المستخلص؟'))return;OC.ce.data.lines=OC.ce.data.lines.filter(x=>x!==l);OC.dirty=true;render();return}
@@ -10362,7 +10396,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
   if(a==='cfmine'&&OC.conf&&OC.ce){const r=await ocSafePut(OC.ce,+(OC.conf.theirs.ver||0),true);OC.conf=null;if(r==='ok'){OC.dirty=false;OC.ce=null;ocLockSync(site);flash('حُفظ تعديلك.')}render();return}
   if(a==='cdel'){if(!confirm('حذف مسودة المستخلص رقم '+c0.data.no+'؟ الفواتير التي فيه تعود «لم تُراجع».'))return;if(await ocDel(c0.id)){ocLog('delete',site.id,'مستخلص المالك: حذف مسودة المستخلص رقم '+c0.data.no,0);OC.cur=null;OC.ce=null;OC.dirty=false;ocLockSync(site);render()}return}
   if(a==='cappr'){const c=OC.ce||ocClone(c0);if(!confirm('اعتماد المستخلص رقم '+c.data.no+'؟ بعد الاعتماد يُقفل ولا يمكن تعديله.'))return;const P=ocProj(site.id);ocRefresh(c,site,P,ocTplOf(P));
-    for(const l of c.data.lines||[]){if(l.curNo)l.shownNo=l.curNo;else if(l.srcNo&&l.shownNo==null)l.shownNo=l.srcNo;for(const k of ['totQ','rate','cq','pct','prevQ'])if(l[k]!==''&&l[k]!=null&&k!=='cq')l[k]=ocNum(l[k])}
+    for(const l of c.data.lines||[]){if(l.noOv)l.shownNo=l.noOv;else if(l.curNo)l.shownNo=l.curNo;else if(l.srcNo&&l.shownNo==null)l.shownNo=l.srcNo;for(const k of ['totQ','rate','cq','pct','prevQ'])if(l[k]!==''&&l[k]!=null&&k!=='cq')l[k]=ocNum(l[k])}
     {const K0=ocCalc(c,P,ocTplOf(P));c.data.vals=c.data.vals||{};for(const r of K0.rows)if(r.k==='pct'&&(c.data.vals[r.id]==null||c.data.vals[r.id]===''))c.data.vals[r.id]=r.mode==='amt'?r.a:r.p}
     c.data.status='approved';c.data.apprBy=myBy();c.data.apprAt=Date.now();const r=await ocSafePut(c,OC.ce?OC.ceBase:+(c0.data.ver||0));if(r==='conf'){c.data.status='draft';render();return}if(r==='ok'){const K=ocCalc(c,P,ocTplOf(P));ocLog('edit',site.id,'مستخلص المالك: اعتماد المستخلص رقم '+c.data.no+' (المستحق '+fmtPlain(K.net)+')',K.net);OC.ce=null;OC.dirty=false;ocLockSync(site);flash('اعتُمد المستخلص رقم '+c.data.no+'.');render()}return}
   if(a==='creopen'){if(ocCerts(site.id).some(x=>(+x.data.no||0)>(+c0.data.no||0))){flash('بعده مستخلصات — احذفها الأول.',1);return}if(!confirm('فتح اعتماد المستخلص رقم '+c0.data.no+' للتعديل؟'))return;const c=ocClone(c0);c.data.status='draft';c.data.ver=(+(c0.data.ver||0))+1;if(await ocPut(c)){ocLog('edit',site.id,'مستخلص المالك: فتح اعتماد المستخلص رقم '+c.data.no,0);OC.ce=null;render()}return}
