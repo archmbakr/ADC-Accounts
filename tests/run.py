@@ -897,6 +897,43 @@ def t_owner_boq(b, port):
     finally:
         a.close()
 
+def t_cert15(b, port):
+    """مستخلص «مش الأول» برقم يختاره المستخدم + نسبة الإشراف جوه المستخلص (بتتثبت بالاعتماد وبتتقترح من اللي قبله)."""
+    a = App(b, port, base_seed(), OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("OC.site='s1';OC.tab='proj';render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="pnew"]'); a.p.wait_for_timeout(800)
+        a.ev("OC.tab='proj';OC.pe=null;render()"); a.p.wait_for_timeout(300)
+        a.ev("OC.fold={rows:true,head:true,secs:true};OC.pe.secs=[{id:'sc1',title:'الأعمال',g:'',parts:{}}];OC.pe.boq=[{id:'b1',s:'sc1',desc:'بند',unit:'م',cq:100,rate:1000}];render()"); a.p.wait_for_timeout(200)
+        i_sv = a.ev("OC.pe.rows.findIndex(r=>r.id==='sv')")
+        a.p.select_option('#oc_radd', f'on:{i_sv}'); a.p.click('[data-oc="raddsel"]'); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="psave"]'); a.p.wait_for_timeout(800)
+        a.ev("OC.tab='certs';OC.cur=null;render()"); a.p.wait_for_timeout(300)
+        expect(a.ev("!!document.querySelector('#ocNotFirst')"), 'خيار «ده مش أول مستخلص» مش ظاهر')
+        a.p.check('#ocNotFirst'); a.p.wait_for_timeout(300)
+        a.p.fill('#ocFirstNo', '2'); a.p.dispatch_event('#ocFirstNo', 'change')
+        a.p.click('[data-oc="cnew"]'); a.p.wait_for_timeout(900)
+        expect(a.ev("OC.ce.data.no") == 2 and a.ev("OC.ce.data.manual") == 1, 'المستخلص ما بدأش برقم 2 أو مش متعلّم يدوي')
+        expect(a.ev("!!document.querySelector('[data-cv=\"sv\"]')"), 'خانة نسبة الإشراف مش قابلة للتعديل جوه المستخلص')
+        a.ev("OC.ce.data.lines.find(x=>x.boq==='b1').totQ=40;OC.dirty=true;render()"); a.p.wait_for_timeout(200)
+        a.p.fill('[data-cv="sv"]', '8'); a.p.dispatch_event('[data-cv="sv"]', 'change'); a.p.wait_for_timeout(200)
+        K = a.ev("(()=>{const P=ocProj('s1'),K=ocCalc(OC.ce,P,ocTplOf(P));return Object.fromEntries(K.rows.map(r=>[r.id,r.v]))})()")
+        expect(abs(K['w'] - 40000) < .01 and abs(K['sv'] - 3200) < .01, f'نسبة إشراف 8٪ على 40000 المفروض 3200 ({K})')
+        a.p.once('dialog', lambda d: d.accept()); a.p.click('[data-oc="cappr"]'); a.p.wait_for_timeout(900)
+        c2 = a.ev("ocCerts('s1')[0]")
+        expect(c2['data']['status'] == 'approved' and str(c2['data']['vals'].get('sv')) == '8', f'النسبة ما اتثبتتش عند الاعتماد ({c2["data"].get("vals")})')
+        a.ev("OC.cur=null;OC.ce=null;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="cnew"]'); a.p.wait_for_timeout(900)
+        expect(a.ev("OC.ce.data.no") == 3, 'المستخلص اللي بعده مش رقم 3')
+        expect(a.ev("(()=>{const P=ocProj('s1'),K=ocCalc(OC.ce,P,ocTplOf(P));return K.rows.find(r=>r.id==='sv').p})()") == 8, 'نسبة المستخلص السابق مش هي المقترحة')
+        a.ev("OC.project=1"); a.p.fill('[data-cv="sv"]', '5'); a.p.dispatch_event('[data-cv="sv"]', 'change'); a.p.wait_for_timeout(200)
+        old = a.ev("(()=>{const P=ocProj('s1'),K=ocCalc(ocCerts('s1')[0],P,ocTplOf(P));return K.rows.find(r=>r.id==='sv').p})()")
+        expect(old == 8, f'تغيير نسبة مستخلص جديد غيّر القديم ({old})')
+        a.check('مستخلص مش أول مستخلص + النسبة جوه المستخلص')
+    finally:
+        a.close()
+
 def t_fixes27(b, port):
     """تصليحات 27 نوفمبر: حذف قسم في ملف المشروع، أقسام المشروع الجديد من بنود الموقع، قايمة المواقع ما تطلعش برا عمودها، وجدول مراجعة التكاليف."""
     seed = cost_seed()
@@ -1023,7 +1060,7 @@ def t_batch_d(b, port):
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
 
 def main():
     from playwright.sync_api import sync_playwright
