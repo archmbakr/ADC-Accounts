@@ -536,7 +536,7 @@ def t_batch14(b, port):
         expect(a.ev("BQ_SH_DEF.find(x=>x.id==='form').sc") == '4-13', 'الافتراضي للشدات مش 4-13')
         # فواتير مستخلص المالك سطر واحد
         o = a.ev("(()=>{const L=ocOutLines([{id:'a',desc:'شغل',rate:10,totQ:2,prevQ:0,pct:100},{id:'b',src:'i:1',desc:'فاتورة 1',rate:100,totQ:1,pct:100},{id:'c',src:'e:2',desc:'مصروف',rate:50,totQ:1,pct:100}]);return {n:L.length,agg:L.find(l=>l.agg)?L.find(l=>l.agg)._v:null,tot:L.reduce((s,l)=>s+(l.agg?l._v:ocV(l)),0)}})()")
-        expect(o['n'] == 2 and abs(o['agg'] - 150) < 0.01 and abs(o['tot'] - 170) < 0.01, f'تجميع الفواتير في الطباعة غلط: {o}')
+        expect(o['n'] == 3 and o['agg'] is None and abs(o['tot'] - 170) < 0.01, f'الفواتير لازم تطبع سطور عادية من غير تجميع: {o}')
         a.check('بعد التعديلات')
         # الدخول من غير نت
         ok = a.ev("(async()=>{await appOffPwSave('owner@test.local','Pass1234!','u-owner');return [await appOffPwOk('owner@test.local','Pass1234!','u-owner'),await appOffPwOk('owner@test.local','wrong','u-owner'),await appOffPwOk('x@test.local','Pass1234!','u-owner')]})()")
@@ -998,6 +998,41 @@ def t_mvpick(b, port):
     finally:
         a.close()
 
+def t_c19(b, port):
+    """c19: قيمة الفاتورة تتعدّل وتتثبت، رقمها يتعدّل في المستخلص اليدوي بس، اسم المورد برا الطباعة، إجمالي الجزء، وشجرة البنود."""
+    a = App(b, port, base_seed(), OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("OC.site='s1';OC.tab='proj';render()"); a.p.wait_for_timeout(300)
+        a.ev("igSiteMode(S.sites.find(x=>x.id==='s1'),'own');igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة خاصة',['أعمال السباكة'])"); a.p.wait_for_timeout(400)
+        a.ev("S.exp.push({id:'xp1',siteId:'s1',item:'أعمال السباكة',date:'2026-11-10',contractor:'مورد توريد',notes:'توريد مواسير',amount:5000})")
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});render()"); a.p.wait_for_timeout(300)
+        a.p.select_option('#ocNewTpl', 'tp'); a.p.click('[data-oc="pnew"]'); a.p.wait_for_timeout(800)
+        a.ev("OC.tab='certs';OC.cur=null;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="cnew"]'); a.p.wait_for_timeout(900)
+        a.ev("OC.ce.data.lines.push({id:'lz',s:ocProj('s1').data.secs[0].id,part:'srv',desc:'سطر يدوي',unit:'',cq:'',rate:100,prevQ:0,totQ:1,pct:100});OC.dirty=true;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="mvopen"][data-p="srv"]'); a.p.wait_for_timeout(300)
+        a.p.check('[data-mvck="e:xp1"]'); a.p.wait_for_timeout(300)
+        lid = a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').id")
+        expect(a.ev("!!document.getElementById('ocpt_'+OC.ce.data.lines.find(l=>l.src==='e:xp1').s+'_srv')"), 'إجمالي الجزء مش ظاهر على الشاشة')
+        a.p.fill('[data-cl="' + lid + '|rate"]', '4000'); a.p.wait_for_timeout(200)
+        a.ev("ocRefresh(OC.ce,S.sites.find(x=>x.id==='s1'),ocProj('s1'),ocTplOf(ocProj('s1')));render()"); a.p.wait_for_timeout(300)
+        expect(a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').rate") == '4000' and a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').stVal") == 5000, 'تعديل قيمة الفاتورة ما اتثبتش بعد التحديث')
+        expect(a.ev("!!document.querySelector('[data-oc=\"valreset\"]')"), 'زرار «رجّعها» مش ظاهر')
+        a.p.click('[data-oc="valreset"]'); a.p.wait_for_timeout(250)
+        expect(a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').rate") == 5000, 'زرار «رجّعها» ما رجّعش قيمة المخزن')
+        expect(a.ev("ocPrDesc({src:'e:xp1',who:'مورد توريد',desc:'توريد مواسير — مورد توريد'})") == 'توريد مواسير', 'اسم المورد ظهر في الطباعة')
+        a.ev("OC.ce.data.lines.push({id:'li',s:OC.ce.data.lines[0].s,part:'sup',src:'i:zz',desc:'فاتورة مواسير رقم (5) بتاريخ (10-11-2026)',rate:100,prevQ:0,totQ:1,pct:100});OC.dirty=true;render()"); a.p.wait_for_timeout(300)
+        expect(a.ev("!document.querySelector('[data-cl=\"li|noOv\"]')"), 'رقم الفاتورة قابل للتعديل في مستخلص مش يدوي')
+        a.ev("OC.ce.data.manual=1;render()"); a.p.wait_for_timeout(300)
+        a.p.fill('[data-cl="li|noOv"]', '77'); a.p.wait_for_timeout(200)
+        expect(a.ev("OC.ce.data.lines.find(l=>l.id==='li').desc.includes('رقم (77)')"), 'تعديل رقم الفاتورة ما غيّرش البيان')
+        a.ev("OC.tab='tree';OC.cur=null;render()"); a.p.wait_for_timeout(400)
+        expect(a.ev("document.querySelectorAll('[data-oc=\"tsdn\"]').length>=0 && /شجرة البنود/.test(document.getElementById('pane').innerText)"), 'تبويب شجرة البنود مش بيفتح')
+        a.check('c19')
+    finally:
+        a.close()
+
 def t_fixes27(b, port):
     """تصليحات 27 نوفمبر: حذف قسم في ملف المشروع، أقسام المشروع الجديد من بنود الموقع، قايمة المواقع ما تطلعش برا عمودها، وجدول مراجعة التكاليف."""
     seed = cost_seed()
@@ -1124,7 +1159,7 @@ def t_batch_d(b, port):
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
 
 def main():
     from playwright.sync_api import sync_playwright
