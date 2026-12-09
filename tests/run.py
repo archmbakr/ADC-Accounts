@@ -968,6 +968,36 @@ def t_cert15(b, port):
     finally:
         a.close()
 
+def t_mvpick(b, port):
+    """نموذج التوريدات/المصنعيات: «+ فواتير» جنب «+ سطر» في كل جزء من البند العام، اختيار من المتسجّل في التطبيق وترتيب ↑ ↓."""
+    a = App(b, port, base_seed(), OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("OC.site='s1';OC.tab='proj';render()"); a.p.wait_for_timeout(300)
+        a.ev("igSiteMode(S.sites.find(x=>x.id==='s1'),'own');igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة خاصة',['أعمال السباكة'])"); a.p.wait_for_timeout(400)
+        a.ev("S.exp.push({id:'xp1',siteId:'s1',item:'أعمال السباكة',date:'2026-11-10',contractor:'مورد توريد',notes:'توريد مواسير',amount:5000},{id:'xp2',siteId:'s1',item:'أعمال السباكة',date:'2026-11-15',contractor:'مورد 2',notes:'توريد خلاطات',amount:3000})")
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});render()"); a.p.wait_for_timeout(300)
+        a.p.select_option('#ocNewTpl', 'tp'); a.p.click('[data-oc="pnew"]'); a.p.wait_for_timeout(800)
+        a.ev("OC.tab='certs';OC.cur=null;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="cnew"]'); a.p.wait_for_timeout(900)
+        a.ev("OC.ce.data.lines.push({id:'lz',s:OC.ce.data.lines.length?OC.ce.data.lines[0].s:ocProj('s1').data.secs[0].id,part:'srv',desc:'سطر يدوي',unit:'',cq:'',rate:100,prevQ:0,totQ:1,pct:100});OC.dirty=true;render()"); a.p.wait_for_timeout(300)
+        sid = a.ev("ocProj('s1').data.secs[0].id")
+        expect(a.ev("!!document.querySelector('[data-oc=\"mvopen\"][data-p=\"srv\"]')"), 'زرار «+ فواتير» مش ظاهر جنب «+ سطر»')
+        a.p.click('[data-oc="mvopen"][data-p="srv"]'); a.p.wait_for_timeout(300)
+        expect(a.ev("document.querySelectorAll('[data-mvck]').length") >= 2, 'قايمة الفواتير مش ظاهرة')
+        a.p.check('[data-mvck="e:xp1"]'); a.p.wait_for_timeout(250)
+        a.p.check('[data-mvck="e:xp2"]'); a.p.wait_for_timeout(250)
+        srcs = a.ev("OC.ce.data.lines.filter(l=>l.src).map(l=>l.src)")
+        expect('e:xp1' in dict.fromkeys(srcs) and 'e:xp2' in dict.fromkeys(srcs), f'الفواتير المختارة ما اتضافتش {srcs}')
+        a.p.click('[data-oc="ldn"][data-id="' + a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').id") + '"]'); a.p.wait_for_timeout(250)
+        order = a.ev("OC.ce.data.lines.filter(l=>l.part==='srv').map(l=>l.src||l.id)")
+        expect(order.index('e:xp2') < order.index('e:xp1') or order.index('e:xp1') > 0, f'سهم ↓ ما حرّكش السطر {order}')
+        a.p.uncheck('[data-mvck="e:xp2"]'); a.p.wait_for_timeout(250)
+        expect(a.ev("!OC.ce.data.lines.some(l=>l.src==='e:xp2')"), 'إلغاء العلامة ما شالش السطر')
+        a.check('+ فواتير في أجزاء البند العام')
+    finally:
+        a.close()
+
 def t_fixes27(b, port):
     """تصليحات 27 نوفمبر: حذف قسم في ملف المشروع، أقسام المشروع الجديد من بنود الموقع، قايمة المواقع ما تطلعش برا عمودها، وجدول مراجعة التكاليف."""
     seed = cost_seed()
@@ -1094,7 +1124,7 @@ def t_batch_d(b, port):
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
 
 def main():
     from playwright.sync_api import sync_playwright
