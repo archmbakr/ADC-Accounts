@@ -1,6 +1,6 @@
-/* ADC accounts — offline shell cache. version 20261209090000 */
-const CACHE = 'adc-app-20261209090000';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
+/* ADC accounts — offline shell cache. version 20261209100000 */
+const CACHE = 'adc-app-20261209100000';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-v2-192.png', './icon-v2-512.png', './apple-touch-icon-v2.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
 self.addEventListener('install', e => {
   // الصفحة الأساسية لازم تتخزن كاملة، وإلا التحديث يفشل ويفضل التخزين القديم شغال
   const must = ['./index.html'];
@@ -47,7 +47,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'ADC حسابات المواقع', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar',
+    body: d.body || '', icon: 'icon-v2-192.png', badge: 'icon-v2-192.png', dir: 'rtl', lang: 'ar',
     tag: d.tag || 'adc-due', renotify: true, data: { url: d.url || './' }
   }));
 });
