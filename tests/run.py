@@ -1033,6 +1033,33 @@ def t_c19(b, port):
     finally:
         a.close()
 
+def t_tree20(b, port):
+    """شجرة البنود: بنود الموقع بس (حركات أو مضافة يدويًا)، + بند مصروفات/بند عام، إخفاء قسم، شيل الأقسام الفاضية."""
+    a = App(b, port, base_seed(), OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("OC.site='s1';OC.tab='proj';render()"); a.p.wait_for_timeout(300)
+        a.ev("igSiteMode(S.sites.find(x=>x.id==='s1'),'own');igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة خاصة',['أعمال السباكة']);igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة فاضية',[])"); a.p.wait_for_timeout(400)
+        a.ev("S.exp.push({id:'xp1',siteId:'s1',item:'أعمال السباكة',date:'2026-11-10',contractor:'مورد',notes:'توريد',amount:5000})")
+        a.ev("S.exp.push({id:'xp2',siteId:'other',item:'بند موقع تاني',date:'2026-11-10',contractor:'م',notes:'x',amount:10})"); a.p.wait_for_timeout(200)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});render()"); a.p.wait_for_timeout(300)
+        a.p.select_option('#ocNewTpl', 'tp'); a.p.click('[data-oc="pnew"]'); a.p.wait_for_timeout(800)
+        a.ev("window.confirm=()=>true;OC.tab='tree';OC.cur=null;render()"); a.p.wait_for_timeout(400)
+        txt = "document.getElementById('pane').innerText"
+        expect(a.ev("/أعمال السباكة/.test(" + txt + ")"), 'بند عليه حركات مش ظاهر في الشجرة')
+        expect(a.ev("!Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='بند موقع تاني')"), 'بند من موقع تاني ظاهر في الشجرة')
+        a.p.select_option('[data-tiadd]', 'بند موقع تاني'); a.p.wait_for_timeout(700)
+        expect(a.ev("Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='بند موقع تاني')"), 'البند المضاف يدويًا ما ظهرش من غير حركات')
+        n0 = a.ev("ocProj('s1').data.secs.length")
+        a.ev("window.confirm=()=>true;1"); a.p.click('[data-oc="tsclean"]'); a.p.wait_for_timeout(1200)
+        n1 = a.ev("ocProj('s1').data.secs.length")
+        expect(n1 < n0 and a.ev("ocProj('s1').data.secs.some(x=>x.g==='مجموعة خاصة')"), 'شيل الأقسام الفاضية ما اشتغلش صح')
+        a.p.click('[data-oc="tsdel"]'); a.p.wait_for_timeout(700)
+        expect(a.ev("ocProj('s1').data.secs.length") < n1, 'إخفاء القسم ما اشتغلش')
+        a.check('tree20')
+    finally:
+        a.close()
+
 def t_fixes27(b, port):
     """تصليحات 27 نوفمبر: حذف قسم في ملف المشروع، أقسام المشروع الجديد من بنود الموقع، قايمة المواقع ما تطلعش برا عمودها، وجدول مراجعة التكاليف."""
     seed = cost_seed()
@@ -1159,7 +1186,7 @@ def t_batch_d(b, port):
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
 
 def main():
     from playwright.sync_api import sync_playwright
