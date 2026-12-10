@@ -9941,18 +9941,27 @@ function ocTreeAssign(site,item,gname){const n=regNormK(item),mode=site.igMode||
     if(gname&&!G.some(g=>regNormK(g.name)===regNormK(gname)))igSiteNew(site,gname,[item]);return ''}
   igAssign(item,gname);return ''}
 function ocTreeTab(site){
-  const P=ocProj(site.id),secs=(P&&P.data.secs)||[],pf=igPfOfSite(site.id),G=igGroups(pf),its=(typeof siteItems==='function'?siteItems(site.id):regNames('items').map(x=>x.name)).filter(Boolean);
+  const P=ocProj(site.id),secs=(P&&P.data.secs)||[],pf=igPfOfSite(site.id),G=igGroups(pf),allIts=(typeof siteItems==='function'?siteItems(site.id):regNames('items').map(x=>x.name)).filter(Boolean);
   const gOf=n=>{const k=regNormK(n);const g=G.find(g=>(g.items||[]).some(x=>regNormK(x)===k));return g?regNormK(g.name):''};
   const secOfG=new Map(secs.filter(x=>x.g).map(x=>[regNormK(x.g),x]));
+  /* البنود المعروضة: اللي عليها حركات في الموقع + اللي اتضافت يدويًا + اللي متوزعة على أقسام الموقع (مش بنود المواقع التانية) */
+  const seen=new Map(),addIt=n=>{n=String(n||'').trim();if(n&&n!==PAY_ITEM&&n!==REV_ITEM&&!seen.has(regNormK(n)))seen.set(regNormK(n),n)};
+  for(const e of S.exp||[])if(e.siteId===site.id&&!e.deleted&&!e._priv)addIt(e.item);
+  if(typeof SO!=='undefined'&&SO.d&&typeof accInvs==='function'){try{for(const x of accInvs({ids:new Set([site.id])}))addIt(x.sitem);for(const c of accCrs({ids:new Set([site.id])}))addIt(c.sitem)}catch(_){}}
+  for(const n of (P&&P.data.treeItems)||[])addIt(n);
+  const its=[...seen.values()].sort((a,b)=>a.localeCompare(b,'ar'));
+  const itAdd=allIts.filter(n=>!seen.has(regNormK(n)));
+  const gAdd=igNames(pf).filter(g=>!secs.some(x=>x.g&&regNormK(x.g)===regNormK(g)));
   const pName=p=>(OC_PARTS.find(z=>z[0]===p)||[])[1]||p;
   const sel=(it,cur,sid)=>`<select data-tmv="${esc(it)}" aria-label="نقل ${esc(it)}" style="width:auto;font-size:12px"><option value="">انقل إلى ▾</option><optgroup label="جزء">${OC_PARTS.filter(z=>z[0]!==cur).map(([p,l])=>`<option value="p:${p}">${l}</option>`).join('')}</optgroup><optgroup label="بند عام">${secs.filter(x=>x.g&&x.id!==sid).map(x=>`<option value="s:${esc(x.g)}">${esc(x.g)}</option>`).join('')}${sid?'<option value="s:">من غير بند عام</option>':''}</optgroup></select>`;
   const chip=(it,sid)=>{const t=ocTypeOf(it);return `<div class="chip" style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="flex:1">${esc(it)}</span>${sel(it,t,sid)}</div>`};
   const cards=secs.map((x,i)=>{const mine=its.filter(n=>x.g&&gOf(n)===regNormK(x.g));
-    return `<div class="card" style="margin-bottom:10px"><div class="row" style="gap:8px;align-items:center"><b style="min-width:2em">${i+1}</b><b style="flex:1">${esc(x.g||x.title||'')}</b>${i>0?`<button type="button" class="ghost" data-oc="tsup" data-i="${i}" aria-label="فوق">↑</button>`:''}${i<secs.length-1?`<button type="button" class="ghost" data-oc="tsdn" data-i="${i}" aria-label="تحت">↓</button>`:''}</div>
+    return `<div class="card" style="margin-bottom:10px"><div class="row" style="gap:8px;align-items:center"><b style="min-width:2em">${i+1}</b><b style="flex:1">${esc(x.g||x.title||'')}</b>${i>0?`<button type="button" class="ghost" data-oc="tsup" data-i="${i}" aria-label="فوق">↑</button>`:''}${i<secs.length-1?`<button type="button" class="ghost" data-oc="tsdn" data-i="${i}" aria-label="تحت">↓</button>`:''}<button type="button" class="ghost" data-oc="tsdel" data-i="${i}" aria-label="إخفاء القسم" title="إخفاء القسم من ملف المشروع">✕</button></div>
      ${x.g?'':'<p class="note">القسم ده مش مربوط ببند عام — اربطه من «ملف المشروع».</p>'}
      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px">${OC_PARTS.map(([p,l])=>`<div style="border:1px dashed var(--line);border-radius:8px;padding:6px 8px;min-height:60px"><div class="note"><b>${l}</b></div>${mine.filter(n=>ocTypeOf(n)===p).map(n=>chip(n,x.id)).join('')||'<span class="note">—</span>'}</div>`).join('')}</div></div>`}).join('');
   const free=its.filter(n=>!secOfG.has(gOf(n)));
-  return `<div class="card"><div class="sec-h">شجرة البنود — ${esc(site.name)}</div><p class="note">رتّب البنود العامة بالأسهم (نفس ترتيبها في المستخلص). كل بند مصروفات تقدر تنقله لجزء تاني (مصنعيات / توريدات / نقل ومصاريف أخرى) أو لبند عام تاني. نوع البند بيتغير في كل المواقع.</p></div>
+  return `<div class="card"><div class="sec-h">شجرة البنود — ${esc(site.name)}</div><p class="note">رتّب البنود العامة بالأسهم (نفس ترتيبها في المستخلص). كل بند مصروفات تقدر تنقله لجزء تاني (مصنعيات / توريدات / نقل ومصاريف أخرى) أو لبند عام تاني. نوع البند بيتغير في كل المواقع. بنود المصروفات المعروضة: اللي عليها حركات في الموقع ده أو اللي انت ضفتها.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select data-tsadd="1" aria-label="إضافة بند عام"><option value="">+ بند عام ▾</option>${gAdd.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><select data-tiadd="1" aria-label="إضافة بند مصروفات"><option value="">+ بند مصروفات ▾</option>${itAdd.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select><button type="button" class="ghost" data-oc="tsclean">شيل الأقسام الفاضية</button></div></div>
    ${cards||'<div class="card"><p class="note">لا توجد بنود عامة في ملف المشروع بعد.</p></div>'}
    <div class="card" style="background:var(--warn-bg,#fbf3e8)"><b>بنود من غير بند عام (${free.length})</b> <span class="note">— مش هتظهر في المستخلص لحد ما تنقلها</span>${free.map(n=>chip(n,'')).join('')||'<p class="note">كل البنود متوزعة.</p>'}</div>`}
 function ocProjTab(site){
@@ -10270,6 +10279,11 @@ document.addEventListener('input',ev=>{const t=ev.target;if(S.sel!=='__ocert')re
   if(t.dataset.pe&&OC.pe&&t.tagName==='INPUT'&&t.type!=='checkbox'){ocSetPath(OC.pe,t.dataset.pe,t.value);OC.dirty=true;return}
   if(t.dataset.te&&OC.te&&t.tagName==='INPUT'&&t.type!=='checkbox'){const p=t.dataset.te;ocSetPath(OC.te.data,p,p==='sigs'?t.value.split(/[،,]/).map(x=>x.trim()).filter(Boolean):t.value);return}});
 document.addEventListener('change',async ev=>{const t=ev.target;if(S.sel!=='__ocert')return;
+  if(t.dataset.tsadd&&t.value){const site=S.sites.find(x=>x.id===OC.site),P=site&&ocProj(site.id);if(!P)return;const d=ocClone(P.data);d.secs=d.secs||[];const g=t.value;
+    if(!d.secs.some(x=>regNormK(x.g)===regNormK(g)))d.secs.push({id:'s'+newId(),g,title:g,parts:{}});
+    ocPut({...P,data:d}).then(ok=>{if(ok){S.justSaved=true;render()}});return}
+  if(t.dataset.tiadd&&t.value){const site=S.sites.find(x=>x.id===OC.site),P=site&&ocProj(site.id);if(!P)return;const d=ocClone(P.data);d.treeItems=[...(d.treeItems||[]),t.value];
+    ocPut({...P,data:d}).then(ok=>{if(ok){S.justSaved=true;render()}});return}
   if(t.dataset.tmv){const site=S.sites.find(x=>x.id===OC.site),v=t.value,it=t.dataset.tmv;if(!site||!v)return;
     if(v[0]==='p'){if(!itSetType(it,v.slice(2)))flash('مش مسموح تعدّل نوع البند ده.',1)}
     else{const e=ocTreeAssign(site,it,v.slice(2));if(e)flash(e,1)}
@@ -10367,6 +10381,21 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
   if(a==='cnew'){const c=await ocNewCert(site);if(c){OC.cur=c.id;OC.ce=null;render()}return}
   if(a==='open'){OC.cur=b.dataset.id;OC.ce=null;OC.dirty=false;render();window.scrollTo({top:0});return}
   if(a==='close'){if(!leave())return;OC.cur=null;OC.ce=null;OC.dirty=false;render();return}
+  /* شجرة البنود: بتشتغل من غير مستخلص مفتوح (لازم قبل فحص c0) */
+  if(a==='tsdel'&&site){const P=ocProj(site.id);if(!P)return;const d=ocClone(P.data),i=+b.dataset.i,sc=(d.secs||[])[i];if(!sc)return;
+    const used=ocCerts(site.id).some(c=>(c.data.lines||[]).some(l=>l.s===sc.id&&(ocNum(l.totQ)||ocNum(l.prevQ))));
+    if(used){flash('القسم ده عليه كميات في مستخلص — مايتخفيش.',1);return}
+    const nb=(d.boq||[]).filter(x=>x.s===sc.id).length;
+    if(!confirm('إخفاء القسم «'+(sc.g||sc.title||'')+'» من ملف المشروع'+(nb?' ومعاه '+nb+' بند تعاقد':'')+'؟ بنود المصروفات اللي فيه هتظهر «من غير بند عام».'))return;
+    d.secs.splice(i,1);d.boq=(d.boq||[]).filter(x=>x.s!==sc.id);if(await ocPut({...P,data:d}))render();return}
+  if(a==='tsclean'&&site){const P=ocProj(site.id);if(!P)return;const d=ocClone(P.data),pf=igPfOfSite(site.id),G=igGroups(pf);
+    const mine=new Set();for(const e of S.exp||[])if(e.siteId===site.id&&!e.deleted&&!e._priv&&e.item)mine.add(regNormK(e.item));for(const n of d.treeItems||[])mine.add(regNormK(n));
+    const keep=sc=>{if((d.boq||[]).some(x=>x.s===sc.id))return true;if(ocCerts(site.id).some(c=>(c.data.lines||[]).some(l=>l.s===sc.id&&(ocNum(l.totQ)||ocNum(l.prevQ)))))return true;
+      const g=sc.g&&G.find(x=>regNormK(x.name)===regNormK(sc.g));return !!(g&&(g.items||[]).some(n=>mine.has(regNormK(n))))};
+    const gone=(d.secs||[]).filter(sc=>!keep(sc));if(!gone.length){flash('مفيش أقسام فاضية.');return}
+    if(!confirm('هيتشال '+gone.length+' قسم فاضي (من غير بنود تعاقد ولا كميات ولا بنود مصروفات للموقع ده). تكمل؟'))return;
+    d.secs=d.secs.filter(sc=>keep(sc));if(await ocPut({...P,data:d}))render();return}
+  if((a==='tsup'||a==='tsdn')&&site){const P=ocProj(site.id);if(!P)return;const d=ocClone(P.data),i=+b.dataset.i,j=a==='tsup'?i-1:i+1;if(!d.secs||j<0||j>=d.secs.length)return;[d.secs[i],d.secs[j]]=[d.secs[j],d.secs[i]];if(await ocPut({...P,data:d}))render();return}
   const c0=OC.rows.find(r=>r.id===OC.cur);if(!c0)return;
   if(['nbopen','nbcancel','nbsave','lreg','lregall','lregnew'].includes(a)&&OC.ce){const site=S.sites.find(s=>s.id===OC.site);if(!site)return;
     if(a==='nbopen'){OC.nb=b.dataset.s;render();setTimeout(()=>{const e=document.getElementById('ocnb_desc');if(e)e.focus()},0);return}
@@ -10386,7 +10415,6 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
     if(a==='invsum'){if(sub.some(q=>q.q===''||q.q==null)&&!confirm('فيه فواتير من غير كمية؛ هتتحسب بصفر. تكمل؟'))return;l.totQ=r2(ocNum(l.prevQ)+sub.reduce((t,q)=>t+ocNum(q.q),0));l.qtySet=true}
     else if(i>=0){if(a==='invdel')sub.splice(i,1);else{const j=i+(a==='invup'?-1:1);if(j>=0&&j<sub.length){const t=sub[i];sub[i]=sub[j];sub[j]=t}}}
     OC.dirty=true;render();return}
-  if((a==='tsup'||a==='tsdn')&&site){const P=ocProj(site.id);if(!P)return;const d=ocClone(P.data),i=+b.dataset.i,j=a==='tsup'?i-1:i+1;if(!d.secs||j<0||j>=d.secs.length)return;[d.secs[i],d.secs[j]]=[d.secs[j],d.secs[i]];if(await ocPut({...P,data:d}))render();return}
   if(a==='valreset'&&OC.ce){const l=(OC.ce.data.lines||[]).find(x=>x.id===b.dataset.id);if(l){delete l.valSet;if(l.stVal!=null)l.rate=l.stVal;OC.dirty=true;render()}return}
   if(a==='ppauto'&&OC.ce){if(OC.ce.data.vals)delete OC.ce.data.vals[b.dataset.id];OC.dirty=true;render();return}
   if(a==='ladd'&&OC.ce){OC.ce.data.lines.push({id:'l'+newId(),s:b.dataset.s,part:b.dataset.p,desc:'',unit:'',cq:'',rate:0,prevQ:0,totQ:0,pct:100});OC.dirty=true;render();return}
