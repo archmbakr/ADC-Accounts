@@ -1060,6 +1060,53 @@ def t_tree20(b, port):
     finally:
         a.close()
 
+def t_c21(b, port):
+    """c21: السابق مفتوح لكل سطور اليدوي (والفواتير)، ملخص الأعمال ينزل للبند، زراير الأجزاء مفصولة، «+ بند» جوه الجزء، تكرار قديم ⚠ + صلّح، والمشترك بيتعدّل في تقسيم صاحب الموقع."""
+    seed = base_seed()
+    seed['docs'] += [doc('u/u-mah/sites/s3', {'name': 'موقع محمود', 'created': 3}),
+                     doc('u/u-mah/items/gm1', {'name': 'بند محمود العام', 'kind': 'group', 'items': [], 'created': 1}),
+                     doc('items/gx1', {'name': 'بند المدير العام', 'kind': 'group', 'items': [], 'created': 1})]
+    seed['members'].append({'id': 'u-mah', 'email': 'mah@test.local', 'name': 'Mahmoud', 'role': 'user', 'approved': True, 'created_at': '2026-10-01T00:00:00Z'})
+    a = App(b, port, seed, OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("window.confirm=()=>true;OC.site='s1';OC.tab='proj';render()"); a.p.wait_for_timeout(300)
+        a.ev("igSiteMode(S.sites.find(x=>x.id==='s1'),'own');igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة خاصة',['أعمال السباكة']);igSiteNew(S.sites.find(x=>x.id==='s1'),'مجموعة تانية',['أعمال السباكة'])"); a.p.wait_for_timeout(400)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});render()"); a.p.wait_for_timeout(300)
+        a.p.select_option('#ocNewTpl', 'tp'); a.p.click('[data-oc="pnew"]'); a.p.wait_for_timeout(800)
+        # (1) السابق في اليدوي للفواتير
+        a.ev("OC.tab='certs';OC.cur=null;OC.notFirst=true;OC.firstNo=3;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="cnew"]'); a.p.wait_for_timeout(900)
+        expect(a.ev("!!OC.ce&&!!OC.ce.data.manual"), 'المستخلص اليدوي ما اتعملش')
+        a.ev("OC.ce.data.lines.push({id:'li',s:ocProj('s1').data.secs[0].id,part:'sup',src:'i:zz',desc:'فاتورة',rate:100,prevQ:0,totQ:1,pct:100});OC.dirty=true;render()"); a.p.wait_for_timeout(300)
+        expect(a.ev("!!document.querySelector('[data-cl=\"li|prevQ\"]')"), 'السابق مش مفتوح لسطر الفاتورة في اليدوي')
+        # (2) ملخص الأعمال
+        expect(a.ev("document.querySelectorAll('#ocSum [data-ocsec]').length>0"), 'أسماء البنود في ملخص الأعمال مش لينكات')
+        a.p.click('#ocSum [data-ocsec]'); a.p.wait_for_timeout(500)
+        expect(a.ev("!!document.querySelector('.oc-band.oc-flash')"), 'الضغط على البند ما نزلش للقسم')
+        # (3) الزراير مفصولة
+        expect(a.ev("document.querySelectorAll('.oc-pbtns .oc-pb').length>=2"), 'زراير «+ سطر» و«+ فواتير» مش مفصولة')
+        # (6) + بند جوه الجزء
+        a.ev("OC.tab='tree';OC.cur=null;OC.ce=null;OC.dirty=false;render()"); a.p.wait_for_timeout(400)
+        expect(a.ev("/متسجل تحت 2 بنود عامة/.test(document.getElementById('pane').innerText)"), 'التكرار القديم مش ظاهر في الشجرة')
+        a.p.select_option('[data-tdup="أعمال السباكة"]', 'مجموعة خاصة'); a.p.wait_for_timeout(600)
+        expect(a.ev("igGroups(igPfOfSite('s1')).filter(g=>(g.items||[]).includes('أعمال السباكة')).map(g=>g.name).join()") == 'مجموعة خاصة', 'صلّح التكرار ما اشتغلش')
+        sel = '[data-tpadd="مجموعة تانية|sup"]'
+        a.p.fill(sel, 'توريد بلاط جديد'); a.p.press(sel, 'Enter'); a.p.wait_for_timeout(900)
+        expect(a.ev("igGroups(igPfOfSite('s1')).find(g=>g.name==='مجموعة تانية').items.includes('توريد بلاط جديد')"), '«+ بند» ما ضافش البند للبند العام')
+        expect(a.ev("itType('توريد بلاط جديد')") == 'sup', '«+ بند» ما حددش نوع البند')
+        expect(a.ev("Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='توريد بلاط جديد')"), 'البند الجديد مش ظاهر في الشجرة')
+        # (8) المشترك: المدير بينقل في موقع محمود ← تقسيم محمود
+        a.ev("const s=S.sites.find(x=>x.id==='s2');s._p='u/u-mah/';s.igMode='';queue('items',newId(),{name:'بند محمود العام',kind:'group',items:[],created:1,_p:'u/u-mah/'});queue('items',newId(),{name:'بند محمود العام',kind:'group',items:[],created:1,_p:''})"); a.p.wait_for_timeout(300)
+        a.ev("OC.rows.push({id:'pj3',kind:'proj',site_id:'s2',site_owner:'u-mah',data:{tpl:'tp',secs:[{id:'sm',g:'بند محمود العام',title:'بند محمود العام',parts:{}}],boq:[]}});OC.site='s2';OC.tab='tree';OC.pe=null;render()"); a.p.wait_for_timeout(400)
+        sel3 = '[data-tpadd="بند محمود العام|lab"]'
+        a.p.fill(sel3, 'مصنعيات محمود'); a.p.press(sel3, 'Enter'); a.p.wait_for_timeout(900)
+        expect(a.ev("(S.items||[]).some(r=>r.kind==='group'&&r.name==='بند محمود العام'&&(r._p||'')==='u/u-mah/'&&(r.items||[]).includes('مصنعيات محمود'))"), 'النقل في المشترك ما راحش لتقسيم صاحب الموقع')
+        expect(a.ev("!(S.items||[]).some(r=>r.kind==='group'&&(r._p||'')===''&&(r.items||[]).includes('مصنعيات محمود'))"), 'النقل في المشترك عدّل تقسيم المدير')
+        a.check('c21')
+    finally:
+        a.close()
+
 def t_fixes27(b, port):
     """تصليحات 27 نوفمبر: حذف قسم في ملف المشروع، أقسام المشروع الجديد من بنود الموقع، قايمة المواقع ما تطلعش برا عمودها، وجدول مراجعة التكاليف."""
     seed = cost_seed()
@@ -1186,7 +1233,7 @@ def t_batch_d(b, port):
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
 
 def main():
     from playwright.sync_api import sync_playwright
