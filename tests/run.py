@@ -293,11 +293,11 @@ def t_reports(b, port):
         a.close()
 
 def t_mobile_ui(b, port):
-    """الموبايل: «خروج» مش في الهيدر، «القائمة» ظاهرة كاملة، التاب المفتوح متعلّم، والثيم الغامق أزراره بيضا."""
+    """الموبايل: «خروج» ظاهر في الهيدر، «القائمة» ظاهرة كاملة، التاب المفتوح متعلّم، والثيم الغامق أزراره بيضا."""
     a = App(b, port, base_seed(), OWNER, width=390)
     try:
         a.go('s1')
-        expect(a.ev("getComputedStyle(document.getElementById('hdrLock')).display==='none'"), 'زرار «خروج» لسه في الهيدر')
+        expect(a.ev("getComputedStyle(document.getElementById('hdrLock')).display!=='none'&&document.getElementById('hdrLock').getBoundingClientRect().right<=innerWidth+1"), 'زرار «خروج» مش ظاهر في الهيدر على الموبايل (16/12: رجع برّه)')
         full = a.ev("(()=>{const b=document.getElementById('menuBtn');const t=b.querySelector('.ml')||b;return t.scrollWidth<=t.clientWidth+1})()")
         expect(full, '«القائمة» لسه مقطوعة')
         expect(a.ev("!!document.querySelector('.bnav button[aria-current=\"true\"]')"), 'مفيش تاب متعلّم تحت')
@@ -551,7 +551,7 @@ def t_simplify(b, port):
         a.go('s1'); a.p.wait_for_timeout(400)
         expect(a.ev("getComputedStyle(document.getElementById('hdrNet')).display!=='none'&&getComputedStyle(document.getElementById('setBtn')).display==='none'"), 'أيقونة الاتصال مش ظاهرة أو الإعدادات لسه في الهيدر')
         a.p.click('#menuBtn'); a.p.wait_for_timeout(200)
-        expect(a.ev("!!document.querySelector('#toolMenu [data-hsync]')&&!!document.querySelector('#toolMenu [data-hlock]')&&!!document.querySelector('#toolMenu [data-site=\"__settings\"]')"), 'الحساب مش في آخر القائمة')
+        expect(a.ev("!!document.querySelector('#toolMenu [data-hsync]')&&!document.querySelector('#toolMenu [data-hlock]')&&!!document.querySelector('#toolMenu [data-site=\"__settings\"]')"), 'التحديث/الإعدادات مش في آخر القائمة أو الخروج لسه جوه القائمة')
         a.p.mouse.click(5, 700)
         expect(a.ev("document.querySelector('.fl-more').hidden"), 'الفلاتر الإضافية ظاهرة من الأول')
         a.p.click('[data-fopen]'); a.p.wait_for_timeout(200)
@@ -683,7 +683,9 @@ def t_batch12(b, port):
         a.ev("(()=>{const s=document.getElementById('e_contractor');s.value=[...s.options].find(o=>o.textContent.includes('مقاول أحمد')).value;s.dispatchEvent(new Event('change'))})()")
         a.p.click('#saveBtn'); a.p.wait_for_timeout(300)
         expect('بند المقايسة' in a.p.inner_text('#formMsg'), 'المصروف اتحفظ من غير بند المقايسة')
-        a.p.select_option('#e_boq', 'b2'); a.p.click('#saveBtn'); a.p.wait_for_timeout(500)
+        a.p.select_option('#e_boq', 'b2')
+        if a.p.locator('#e_item_t').count(): a.p.select_option('#e_item_t', 'lab')  # 16/12: البند لازم له نوع
+        a.p.click('#saveBtn'); a.p.wait_for_timeout(500)
         expect(a.ev("S.exp.some(e=>e.amount===1234&&e.boq==='b2')"), 'بند المقايسة ما اتحفظش مع المصروف')
         # ملف المشروع
         a.ev("OC.site='s1';OC.tab='proj';OC.pe=null"); a.go('__ocert'); a.p.wait_for_timeout(500)
@@ -1230,10 +1232,66 @@ def t_batch_d(b, port):
     finally:
         a.close()
 
+def entry_seed():
+    sd = base_seed()
+    sd['store_sites'] = [{'site_id': 's1', 'site_name': 'موقع الاختبار 1', 'site_owner': None}]
+    sd['store_items'] = [{'id': 'si1', 'name': 'حديد 12', 'unit': 'طن', 'deleted': False}]
+    mv = lambda i, sup, inv, extra=None: {'id': f'm{i}', 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': d(10 + i), 'deleted': False, 'created_by': 'u-owner',
+                                          'data': {'item': 'si1', 'qty': 2, 'price': 1000, 'supplier': sup, 'inv': inv, 'sitem': 'توريدات حديد', 'bon': f'b{i}', 'at': i, **(extra or {})}}
+    sd['store_moves'] = [mv(1, 'مورد الحديد', '555', {'notes': 'تسليم الموقع'}), mv(2, 'مورد الحديد', '556', {'supPend': True}), mv(3, 'مورد الحديد ش', '557')]
+    return sd
+
+def t_entry_ok(b, port):
+    """إدخال صح: الخروج برّه، اسم شبه موجود، نوع/بند عام للبند، سعر وتكرار فاتورة المخزن، الفواتير غير المحسوبة وملاحظاتها في الشاشة والطباعة."""
+    a = App(b, port, entry_seed(), OWNER)
+    try:
+        a.go('s1'); a.p.wait_for_timeout(300)
+        expect(a.ev("(()=>{const h=document.getElementById('hdrLock');return !!h&&!h.hidden&&getComputedStyle(h).display!=='none'})()"), 'زرار الخروج مش ظاهر في الهيدر')
+        # اسم مقاول شبه الموجود
+        a.ev("S.entryOpen='s1';S.kind='exp'"); a.go('s1'); a.p.wait_for_timeout(300)
+        a.p.fill('#e_amount', '777'); a.p.fill('#e_notes', 'تجربة الأسماء')
+        a.ev("(()=>{const s=document.getElementById('e_item');s.value='أعمال السباكة';s.dispatchEvent(new Event('change'))})()"); a.p.wait_for_timeout(150)
+        expect(a.p.locator('#e_item_t').count() == 1, 'خانة «نوع البند» ما ظهرتش لبند من غير نوع')
+        a.ev("(()=>{const s=document.getElementById('e_contractor');s.value='__new';s.dispatchEvent(new Event('change'))})()")
+        a.p.fill('#e_contractor_new', 'مقاول  احمد')
+        a.p.click('#saveBtn'); a.p.wait_for_timeout(250)
+        expect('نوع البند' in a.p.inner_text('#formMsg'), 'اتحفظ من غير نوع البند')
+        a.p.select_option('#e_item_t', 'lab'); a.p.click('#saveBtn'); a.p.wait_for_timeout(250)
+        expect('شبه اسم مسجّل' in a.p.inner_text('#formMsg'), 'مفيش تنبيه لاسم شبه «مقاول أحمد»')
+        a.p.click('[data-simuse="e_contractor"]'); a.p.wait_for_timeout(500)
+        expect(a.ev("S.exp.some(e=>e.amount===777&&e.contractor==='مقاول أحمد')"), 'زرار «استخدم» ما سجّلش بالاسم الموجود')
+        expect(a.ev("itType('أعمال السباكة')") == 'lab', 'نوع البند ما اتحفظش')
+        expect(not a.ev("(S.cons||[]).some(r=>r.name==='مقاول  احمد')"), 'الاسم الشبه اتسجّل في القائمة')
+        # المخزن: سعر ناقص + رقم فاتورة متكرر
+        a.ev("SO.site='s1';SO.tab='';SO.form={kind:'in',date:today(),rows:[{txt:soLabel('si1'),qty:'3',price:''}],supSel:'مورد الحديد',sitem:'توريدات حديد',inv:'555'}")
+        a.go('__store'); a.p.wait_for_timeout(400)
+        a.p.click('#soForm button[type=submit]'); a.p.wait_for_timeout(300)
+        t = a.text()
+        expect('من غير سعر' in t and 'هكمّله بعدين' in t, 'فاتورة من غير سعر اتحفظت من غير تنبيه')
+        a.p.fill('#so_lp_0', '900'); a.p.click('#soForm button[type=submit]'); a.p.wait_for_timeout(300)
+        expect('متسجلة قبل كده' in a.text(), 'مفيش تنبيه لرقم فاتورة متكرر لنفس المورد')
+        n0 = a.ev("SO.d.moves.length")
+        a.p.click('[data-f="invDupOk"]'); a.p.wait_for_timeout(500)
+        expect(a.ev("SO.d.moves.length") == n0 + 1, '«دي فاتورة تانية — احفظ» ما حفظتش')
+        # كشف المورد: غير المحسوبة + السبب + الملاحظات + اسم شبه — على الشاشة وفي الطباعة
+        a.ev("SP.type='sup';SP.name='مورد الحديد';SP.site='';SP.item='';SP.to='';SP.shape='short'"); a.go('__stmts'); a.p.wait_for_timeout(500)
+        t = a.text(); h = a.ev("reportDoc('short')")
+        for w in ('تسليم الموقع', 'غير محسوبة', 'أسماء بانتظار التسجيل', 'مورد الحديد ش'):
+            expect(w in t, f'«{w}» مش ظاهر في كشف المورد على الشاشة')
+            expect(w in h, f'«{w}» ظاهر على الشاشة ومش في الطباعة')
+        # تقرير المخزن المطبوع
+        bd = a.ev("soDocBody({site:S.sites.find(s=>s.id==='s1'),rep:{from:'',to:'',main:'',sub:'',sup:'الحديد ش'}}).body")
+        expect('مش ظاهرة فوق' in bd and 'مورد تاني' in bd, 'تقرير المخزن مش بيقول الفواتير اللي مش ظاهرة وسببها')
+        bd = a.ev("soDocBody({site:S.sites.find(s=>s.id==='s1'),rep:{from:'',to:'',main:'',sub:'',sup:''}}).body")
+        expect('ملاحظات: <b>تسليم الموقع</b>' in bd, 'ملاحظات الفاتورة مش جنبها في تقرير المخزن')
+        a.check('إدخال صح')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok)]
 
 def main():
     from playwright.sync_api import sync_playwright
