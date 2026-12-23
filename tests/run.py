@@ -1288,10 +1288,89 @@ def t_entry_ok(b, port):
     finally:
         a.close()
 
+def batch_a_seed():
+    sd = entry_seed()
+    sd['store_items'] += [{'id': 'si2', 'name': 'حديد 16 مم', 'unit': 'طن', 'deleted': False}, {'id': 'si3', 'name': 'نقل رخام', 'unit': 'نقلة', 'deleted': False}]
+    T0 = '2026-12-01T08:00:00Z'
+    def mv(i, site, date, data, ts=T0, kind='in'):
+        return {'id': i, 'site_id': site, 'site_owner': None, 'kind': kind, 'date': date, 'deleted': False, 'created_by': 'u-owner', 'created_at': ts, 'data': data}
+    base = {'supplier': 'العربية للتجارة', 'inv': '114', 'sitem': 'توريدات خرسانة', 'bon': 'bA'}
+    sd['store_moves'] += [
+        mv('a1', 's1', d(5), {**base, 'item': 'si2', 'qty': 0.075, 'price': 37000}),
+        mv('a2', 's1', d(5), {**base, 'item': 'si1', 'qty': 0.1, 'price': 37000}),
+        mv('a3', 's1', d(5), {**base, 'item': 'si3', 'qty': 1, 'price': 500}),
+        # فاتورة سطورها بتواريخ مختلفة
+        mv('b1', 's1', d(8), {'supplier': 'مورد الحديد', 'inv': '700', 'sitem': 'توريدات حديد', 'bon': 'bB', 'item': 'si1', 'qty': 1, 'price': 100}),
+        mv('b2', 's1', d(9), {'supplier': 'مورد الحديد', 'inv': '700', 'sitem': 'توريدات حديد', 'bon': 'bB', 'item': 'si2', 'qty': 1, 'price': 100}),
+        # فاتورتين قديمتين (من غير bon) لنفس المورد في نفس اليوم ومن غير رقم — اتسجلوا بفرق ساعة
+        mv('x1', 's1', d(20), {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'si1', 'qty': 2, 'price': 50}, '2026-11-01T08:00:00Z'),
+        mv('x2', 's1', d(20), {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'si2', 'qty': 3, 'price': 50}, '2026-11-01T09:30:00Z'),
+        # نفس المفتاح القديم في موقع تاني
+        mv('y1', 's2', d(20), {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'si1', 'qty': 1, 'price': 10}),
+        # من غير سعر
+        mv('n1', 's1', d(3), {'supplier': 'مورد الحديد', 'inv': '900', 'sitem': 'توريدات حديد', 'bon': 'bN', 'item': 'si1', 'qty': 1}),
+    ]
+    sd['store_sites'].append({'site_id': 's2', 'site_name': 'موقع الاختبار 2', 'site_owner': None})
+    sd['docs'].append(doc('expenses/zz1', {'siteId': 's1', 'amount': 4321, 'date': d(2), 'item': 'أعمال السباكة', 'contractor': 'مقاول  احمد', 'notes': 'اسم شبه', 'created': 5000}))
+    return sd
+
+def t_batch_a(b, port):
+    """دفعة أ: بحث موحد (سطر ← الفاتورة كلها، رقم/مبلغ/تاريخ)، تجميع بالموقع، تاريخ تعديل السطر، فحص التواريخ والمتدمجة + افصلها، أسماء شبه، فواتير من غير سعر، تصنيف البنود، الكمية 3 منازل."""
+    a = App(b, port, batch_a_seed(), OWNER)
+    a.p.on('dialog', lambda dg: dg.accept())
+    try:
+        # البحث الموحد
+        expect(a.ev("qHit('٥/١٢',[],0,'2026-12-05')&&qHit('5-12-2026',[],0,'2026-12-05')&&qHit('2026-12',[],0,'2026-12-05')&&!qHit('6/12',[],0,'2026-12-05')"), 'البحث بالتاريخ مش شغال')
+        expect(a.ev("qHit('احمد',['مقاول أحمد'],0,'')&&qHit('1,038',[],1038,'')"), 'البحث مش بيوحّد الحروف أو مش بيلاقي المبلغ')
+        a.ev("S.filt.q='1038'"); a.go('s1'); a.p.wait_for_timeout(300)
+        expect('1,038' in a.text(), 'بحث صفحة الموقع مش بيلاقي بالمبلغ')
+        a.ev("S.filt.q=''")
+        a.ev("S.jf.q='1038';S.jMode=''"); expect(a.ev("jFiltered().some(r=>r.amount===1038)"), 'بحث اليومية مش بيلاقي بالمبلغ'); a.ev("S.jf.q=''")
+        # المخزن: «خرس» ← الفاتورة كلها بإجماليها
+        a.ev("SO.site='s1';SO.tab='moves';SO.mvOpen=true;SO.mf={date:'',q:'خرس'}"); a.go('__store'); a.p.wait_for_timeout(400)
+        t = a.text()
+        expect('3 خامات' in t and '6,975' in t, 'البحث بيخفي سطور من الفاتورة أو الإجمالي من السطور الظاهرة بس')
+        expect('0.075' in t, 'الكمية 0.075 مش ظاهرة بـ3 منازل')
+        for q in ('114', '6975', 'خرسانة 1'):
+            a.ev(f"SO.mf={{date:'',q:'{q}'}}"); a.go('__store'); a.p.wait_for_timeout(250)
+            expect('العربية للتجارة' in a.text(), f'البحث بـ«{q}» مالقاش الفاتورة')
+        # فواتير من غير سعر
+        a.ev("SO.mf={date:'',q:''}"); a.go('__store'); a.p.wait_for_timeout(250)
+        expect(a.p.locator('#soNoPx').count() == 1 and 'فواتير من غير سعر (1)' in a.text(), 'كارت «فواتير من غير سعر» مش ظاهر')
+        a.ev("SP.type='chk';SP.site='';SP.to=''")
+        expect(a.ev("chkData().C.find(c=>c.k==='invdate').n") == 1, 'فحص «سطور بتواريخ مختلفة» مش لاقي الفاتورة')
+        # تعديل سطر واحد: التاريخ يتنقل لكل السطور
+        a.p.click('[data-so="edit"][data-id="b2"]'); a.p.wait_for_timeout(300)
+        a.p.fill('#so_date', a.ev("(()=>{const x=new Date();x.setDate(x.getDate()-12);return x.toISOString().slice(0,10)})()"))
+        a.p.click('#soForm button[type=submit]'); a.p.wait_for_timeout(500)
+        if a.ev("!!(SO.msg&&SO.msg.dup)"): a.p.click('[data-so="dupign"]'); a.p.wait_for_timeout(400)
+        expect(a.ev("(()=>{const L=SO.d.moves.filter(m=>m.data&&m.data.bon==='bB'&&!m.deleted);return L.length===2&&L[0].date===L[1].date})()"), 'تغيير التاريخ من «تعديل» السطر ما اتنقلش لباقي سطور الفاتورة')
+        # التجميع: نفس المفتاح القديم في موقعين مش بيتدمج
+        expect(a.ev("accInvs({ids:new Set(['s1','s2'])}).filter(x=>x.k.startsWith('x:')).length") >= 2, 'فاتورة قديمة في موقعين اتدمجت')
+        # فحص البيانات
+        a.ev("SP.type='chk';SP.site='';SP.to=''"); 
+        C = a.ev("(()=>{const D=chkData();return Object.fromEntries(D.C.map(c=>[c.k,c.n]))})()")
+        expect(C.get('invmerge') == 1, f'فحص «فواتير قديمة متدمجة» مش لاقيها: {C.get("invmerge")}')
+        expect(C.get('simname', 0) >= 1, 'فحص «أسماء شبه بعض» مش لاقي «مقاول  احمد»')
+        a.ev("CHK.open='invmerge'"); a.go('__stmts'); a.p.wait_for_timeout(400)
+        a.p.click('[data-invsplit]'); a.p.wait_for_timeout(600)
+        expect(a.ev("(()=>{const x1=SO.d.moves.find(m=>m.id==='x1'),x2=SO.d.moves.find(m=>m.id==='x2');return !!x1.data.bon&&!!x2.data.bon&&x1.data.bon!==x2.data.bon})()"), '«افصلها» مافصلتش الفاتورتين')
+        # تصنيف البنود مرة واحدة
+        a.ev("S.siteTab='sum'"); a.go('s1'); a.p.wait_for_timeout(300)
+        expect(a.p.locator('#itClass').count() == 1, 'كارت «بنود ناقصها تصنيف» مش ظاهر في الملخص')
+        a.p.click('#itClass [data-itc="tog"]'); a.p.wait_for_timeout(200)
+        a.p.select_option('select[data-itcset="أعمال السباكة|t"]', 'lab'); a.p.select_option('select[data-itcset="توريدات حديد|t"]', 'sup')
+        a.p.click('#itClass [data-itc="save"]'); a.p.wait_for_timeout(300)
+        expect(a.ev("itType('أعمال السباكة')==='lab'&&itType('توريدات حديد')==='sup'"), 'التصنيف ما اتحفظش')
+        expect(a.p.locator('#itClass').count() == 0, 'الكارت لسه ظاهر بعد ما كل البنود اتصنفت')
+        a.check('دفعة أ')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a)]
 
 def main():
     from playwright.sync_api import sync_playwright
