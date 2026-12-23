@@ -1367,10 +1367,49 @@ def t_batch_a(b, port):
     finally:
         a.close()
 
+def batch_b_seed():
+    sd = base_seed()
+    for x in sd['docs']:
+        if x['path'] == 'items/i1': x['data']['type'] = 'lab'
+        if x['path'] == 'items/i2': x['data']['type'] = 'sup'
+    sd['docs'] += [doc('items/g1', {'name': 'أعمال الخرسانة', 'kind': 'group', 'items': ['أعمال السباكة', 'توريدات حديد'], 'created': 1}),
+                   doc('items/i3', {'name': 'بند برّه', 'type': 'srv', 'created': 3}),
+                   doc('expenses/zo1', {'siteId': 's1', 'amount': 777, 'date': d(3), 'item': 'بند برّه', 'method': 'cash', 'notes': 'من غير بند عام', 'created': 7000})]
+    sd['certs'] = [{'id': 'cc1', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 1, 'status': 'approved', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'item': 'أعمال السباكة', 'date': d(5), 'cum': 50000}}]
+    sd['owner_docs'] = [{'id': 'pj', 'kind': 'proj', 'site_id': 's1', 'site_owner': None, 'data': {'tpl': 'tp', 'oldTo': '2020-01-01', 'secs': [{'id': 'sA', 'g': 'أعمال الخرسانة', 'title': 'أعمال الخرسانة', 'parts': {}}], 'boq': []}},
+                        {'id': 'oc1', 'kind': 'cert', 'site_id': 's1', 'site_owner': None, 'data': {'no': 1, 'date': d(0), 'status': 'draft', 'lines': [{'id': 'l1', 's': 'sA', 'part': 'lab', 'desc': 'مصنعيات الخرسانة', 'rate': 30000, 'prevQ': 0, 'totQ': 1, 'pct': 100}]}}]
+    return sd
+
+def t_batch_b(b, port):
+    """الدفعة ب: مستخلص المالك — «مش داخلة بسبب مصدر الجزء» (المراجعة والمستخلص)، رقم المسجّل/لسه ما دخلش جنب البند، المصنعيات قصاد المقاولين (الأكبر)، جدول المطابقة، كارت برّه البنود."""
+    a = App(b, port, batch_b_seed(), OWNER)
+    try:
+        a.go('__ocert'); a.p.wait_for_timeout(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='rev';render()"); a.p.wait_for_timeout(400)
+        expect(a.p.locator('#ocSkip').count() == 1, 'كارت «مش داخلة بسبب مصدر الجزء» مش ظاهر في المراجعة')
+        expect('مصروف توريدات' in a.ev("ocSkipped(S.sites.find(s=>s.id==='s1'),ocProj('s1'),ocTplOf(ocProj('s1'))).map(m=>m.why).join('|')"), 'مصروفات التوريدات (والتوريدات من فواتير المخزن) مش متعدودة «مش داخلة»')
+        a.ev("if(!CT.loaded)ctLoad()"); a.p.wait_for_timeout(500)
+        a.ev("OC.tab='certs';OC.cur='oc1';render()"); a.p.wait_for_timeout(600)
+        t = a.text()
+        expect(a.p.locator('.oc-recl').count() >= 1 and 'مسجّل في المصروفات' in t, 'رقم «مسجّل في المصروفات» مش جنب البند العام')
+        expect(a.p.locator('#ocRec').count() == 1 and 'مطابقة المستخلص بالمصروف الفعلي' in t, 'جدول المطابقة مش ظاهر')
+        RC = a.ev("(()=>{const s=S.sites.find(x=>x.id==='s1'),P=ocProj('s1'),T=ocTplOf(P),c=ocCerts('s1')[0];const K=ocCalc(c,P,T),R=ocReview(s);const r=ocRecon(s,P,T,c,K,R).rows[0];return {labC:r.labC,labCon:r.labCon,cons:r.cons.map(z=>[z.con,z.cert,z.paid,z.use]),diff:r.diff,act:r.act}})()")
+        con = dict((z[0], z) for z in RC['cons']).get('مقاول أحمد')
+        expect(con and con[1] == 50000 and con[3] == max(con[1], con[2]), f'المصنعيات عند المقاول مش الأكبر بين مستخلصه واللي اتصرفله: {con}')
+        expect(RC['labC'] == 30000 and RC['labCon'] >= 50000, f'مصنعيات المالك/المقاولين غلط: {RC}')
+        a.p.click('.oc-recl [data-ocx="labtog"]'); a.p.wait_for_timeout(300)
+        expect(a.p.locator('.oc-labd').count() == 1 and 'مقاول أحمد' in a.p.inner_text('.oc-labd'), 'تفاصيل المصنعيات لكل مقاول مش ظاهرة')
+        expect(a.p.locator('#ocOut').count() == 1 and 'من غير بند عام' in a.p.inner_text('#ocOut'), 'كارت «مصروفات برّه البنود» مش ظاهر أو مش فيه «من غير بند عام»')
+        a.p.click('#ocOut [data-ocx="outtog"][data-k="nog"]'); a.p.wait_for_timeout(300)
+        expect('من غير بند عام' in a.p.inner_text('#ocOut') and '777' in a.p.inner_text('#ocOut'), 'تفاصيل «برّه البنود» مش ظاهرة')
+        a.check('الدفعة ب')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b)]
 
 def main():
     from playwright.sync_api import sync_playwright
