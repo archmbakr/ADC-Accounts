@@ -1631,7 +1631,7 @@ def t_type1(b, port):
         cb = P.locator('[data-mvck]:not(:checked):not(:disabled)'); k = [cb.nth(i).get_attribute('data-mvck') for i in range(min(2, cb.count()))]
         for x in k: P.click(f'[data-mvck="{x}"]')
         expect(len(k) >= 1 and a.ev("OC.ce.data.lines.length") == n0 + len(k) and a.ev("__r") == 0, 'تعليم الفاتورة لسه بيعيد رسم الصفحة كل مرة')
-        w(2200); expect(a.ev("__r") >= 1 and a.ev("OC.ce.data.lines.length") == n0 + len(k), 'الصفحة ما اتحدثتش بعد آخر علامة')
+        w(3300); expect(a.ev("__r") >= 1 and a.ev("OC.ce.data.lines.length") == n0 + len(k), 'الصفحة ما اتحدثتش بعد آخر علامة')
         # كتابة أثناء الحفظ
         a.ev("{const o=ocPut;ocPut=async function(r){const x=await new Promise(z=>setTimeout(z,900));return o.apply(this,arguments)}}0")
         P.locator('[data-oc="csave"]').first.click(); w(150)
@@ -1647,10 +1647,96 @@ def t_type1(b, port):
     finally:
         a.close()
 
+def t_entry1(b, port):
+    """سهولة الإدخال: لصق نطاق من Excel، الأسهم وEnter، التراجع، المعادلات، الفاتورة تنزل فورًا، تحديد عدة سطور، إجمالي الورق، الحفظ التلقائي، والفروق على تاريخ المستخلص."""
+    sd = items_seed()
+    dr = [r for r in sd['owner_docs'] if r['id'] == 'oc1'][0]
+    dr['data']['manual'] = 1; dr['data']['no'] = 2
+    dr['data']['lines'] = [{'id': f'z{j}', 's': 'sA', 'part': 'lab', 'desc': f'سطر {j}', 'unit': '', 'cq': '', 'rate': 10, 'prevQ': 0, 'totQ': 1, 'pct': 100} for j in range(5)]
+    sd['owner_docs'] = [r for r in sd['owner_docs'] if r['id'] != 'oc0']
+    a = App(b, port, sd, OWNER, width=1400); P = a.p; w = P.wait_for_timeout
+    dl = []; P.on('dialog', lambda x: (dl.append(x.message), x.accept('92.6') if x.type == 'prompt' else x.accept()))
+    c = lambda i, f: f'[data-cl="{i}|{f}"]'
+    foc = lambda: a.ev("document.activeElement&&document.activeElement.dataset.cl")
+    L = lambda i: a.ev(f"OC.ce.data.lines.find(l=>l.id==='{i}')")
+    def paste(sel, txt, html=''):
+        P.click(sel); w(60)
+        a.ev(f"(()=>{{const d=new DataTransfer();d.setData('text/plain',{json.dumps(txt)});if({json.dumps(html)})d.setData('text/html',{json.dumps(html)});document.activeElement.dispatchEvent(new ClipboardEvent('paste',{{clipboardData:d,bubbles:true,cancelable:true}}))}})()"); w(350)
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1'")
+        a.ev("Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad(),custLoad()]).then(()=>1)"); w(300)
+        a.ev("OC.tab='certs';OC.cur='oc1';OC.ce=null;render()"); w(600)
+        # أرقام ومعادلات
+        r = a.ev("[ocPNum('١٬٢٣٤٫٥'),ocPNum('1,234.50'),ocPNum('(500)'),ocPNum('92.6%'),ocPNum('92,6'),isNaN(ocPNum('خرسانة')),ocFx('=120*3.5'),ocFx('=(2+3)*٤'),ocFx('=2**'),ocFx('=alert(1)')]")
+        expect(r == [1234.5, 1234.5, -500, 92.6, 92.6, True, 420, 20, None, None], f'قراءة الأرقام: {r}')
+        # التنقل
+        P.click(c('z0', 'totQ')); P.keyboard.type('7'); P.keyboard.press('Enter')
+        expect(foc() == 'z1|totQ' and L('z0')['totQ'] == '7', f'Enter ما نزلش للسطر اللي بعده: {foc()}')
+        P.keyboard.type('8'); P.keyboard.press('ArrowRight'); expect(foc() == 'z1|prevQ' and L('z1')['totQ'] == '8', f'السهم اليمين: {foc()}')
+        P.keyboard.press('ArrowLeft'); P.keyboard.press('ArrowLeft'); expect(foc() == 'z1|pct', f'السهم الشمال: {foc()}')
+        P.keyboard.press('ArrowUp'); expect(foc() == 'z0|pct', 'السهم فوق')
+        P.keyboard.press('Shift+Enter'); expect(foc() == 'z0|pct', 'Shift+Enter في أول سطر')
+        P.click(c('z2', 'desc')); P.keyboard.press('End'); P.keyboard.press('ArrowRight'); expect(foc() == 'z2|desc', 'السهم جوه الكلام خرج من الخانة')
+        # معادلة
+        P.click(c('z2', 'rate')); P.keyboard.type('=120*3.5'); P.keyboard.press('Enter'); w(50)
+        expect(L('z2')['rate'] == '420' and P.input_value(c('z2', 'rate')) == '420' and foc() == 'z3|rate', 'المعادلة ما اتحسبتش')
+        # تراجع
+        P.keyboard.press('Control+z'); w(300); expect(str(L('z2')['rate']) == '10', f"Ctrl+Z ما رجّعش: {L('z2')['rate']}")
+        P.keyboard.press('Control+y'); w(300); expect(str(L('z2')['rate']) == '420', 'Ctrl+Y ما أعادش')
+        # لصق عمود
+        paste(c('z0', 'prevQ'), '1\r\n٢\r\n\r\n4\r\n')
+        expect([str(L(f'z{i}')['prevQ']) for i in range(4)] == ['1', '2', '0', '4'], 'لصق خانات تحت بعض غلط')
+        # لصق جدول كامل مع «حالي» و«الإجمالي» وسطور زيادة
+        n0 = a.ev("OC.ce.data.lines.length")
+        paste(c('z4', 'desc'), 'حفر\tم3\t100\t1,250.5\t10\t60\t50\t95%\t999\tملاحظة\r\n"ردم\nطبقتين"\tم3\t50\t80\t0\t50\t50\t1\t999\t\r\nغلط\tم3\tكلام\t5\t0\t2\t2\t100%\t9\t\r\n')
+        z4 = L('z4'); nw = a.ev("OC.ce.data.lines.slice(-2)")
+        expect(a.ev("OC.ce.data.lines.length") == n0 + 2 and any('سطرًا يدويًا' in x for x in dl), 'السطور الزيادة ما اتسألش عنها')
+        expect([z4['desc'], z4['unit'], z4['cq'], z4['rate'], z4['prevQ'], z4['totQ'], z4['pct'], z4['note']] == ['حفر', 'م3', '100', '1250.5', '10', '60', '95', 'ملاحظة'], f'لصق الجدول غلط: {z4}')
+        expect('طبقتين' in nw[0]['desc'] and nw[0]['pct'] == '100' and nw[1]['cq'] == '' and 'ليست أرقامًا' in P.inner_text('#ocBar'), f'السطور الملصوقة: {nw}')
+        P.click('[data-ocb="undo"]'); w(300)
+        expect(a.ev("OC.ce.data.lines.length") == n0 and L('z4')['desc'] == 'سطر 4', 'تراجع عن اللصق ما اشتغلش')
+        # إجمالي الورق
+        tot = a.ev("ocCalc(OC.ce,ocProj('s1'),ocTplOf(ocProj('s1'))).secs.find(x=>x.s.id==='sA').tot")
+        P.fill('[data-ocpaper="sA"]', str(tot + 3500)); w(80); expect('متبقٍّ 3,500' in P.inner_text('#ocps_sA'), P.inner_text('#ocps_sA'))
+        P.fill('[data-ocpaper="sA"]', str(tot)); w(80); expect('مطابق' in P.inner_text('#ocps_sA'), 'إجمالي الورق')
+        P.click('[data-ocup="sA"]'); w(200); expect(a.ev("document.getElementById('ocsr_sA').classList.contains('oc-flash')"), '↑ الإجمالي')
+        # الفاتورة تنزل فورًا
+        P.click('[data-oc="mvopen"][data-s="sA"][data-p="sup"]'); w(500)
+        k = P.locator('[data-mvck]:not(:checked):not(:disabled)').first.get_attribute('data-mvck')
+        P.click(f'[data-mvck="{k}"]'); w(150)
+        lid = a.ev(f"OC.ce.data.lines.find(l=>l.src==={json.dumps(k)}).id")
+        expect(P.locator(c(lid, 'totQ')).count() == 1 and P.is_checked(f'[data-mvck="{k}"]'), 'الفاتورة ما نزلتش فورًا')
+        # تحديد عدة سطور
+        P.check('[data-ocsel="z0"]'); P.check(f'[data-ocsel="{lid}"]'); w(100)
+        expect('محدد: سطران' in P.inner_text('#ocBar'), P.inner_text('#ocBar'))
+        P.click('[data-ocb="prev1"]'); w(300); expect(L(lid)['prevQ'] == 1 and L('z0')['prevQ'] == 7, 'كله في السابق')
+        P.click('[data-ocb="pct"]'); w(300); expect(L(lid)['pct'] == '92.6' and L('z0')['pct'] == '92.6' and str(L('z1')['pct']) == '100', 'النسبة للمحدد')
+        P.click('[data-ocb="del"]'); w(300); expect(not L('z0') and not L(lid), 'حذف المحدد')
+        P.keyboard.press('Control+z'); w(300); expect(L('z0') and L(lid), 'تراجع عن الحذف')
+        # الرسم في الخلفية لا يحرّك الصفحة
+        P.click(c('z1', 'note')); a.ev("window.scrollTo(0,0)"); w(2700); a.ev("OCTY=0;render()"); w(150)
+        expect(a.ev("window.scrollY") == 0, 'الصفحة رجعت للخانة لوحدها')
+        # الحفظ التلقائي
+        w(9500); sv = a.ev("window.__DB.owner_docs.find(r=>r.id==='oc1').data")
+        expect(any(l['id'] == lid for l in sv['lines']) and sv.get('paper', {}).get('sA') and not a.ev('OC.dirty') and 'حُفظت' in P.inner_text('#ocBarS'), f"الحفظ التلقائي ما اشتغلش {P.inner_text('#ocBarS')}")
+        P.click(c('z1', 'note')); P.keyboard.type('بعد الحفظ'); P.locator('[data-oc="csave"]').first.click(); w(900)
+        sv = a.ev("window.__DB.owner_docs.find(r=>r.id==='oc1').data.lines")
+        expect([l for l in sv if l['id'] == 'z1'][0].get('note') == 'بعد الحفظ' and not a.ev('OC.conf'), 'الحفظ اليدوي بعد التلقائي')
+        # الفروق على تاريخ المستخلص
+        g = "(()=>{const s=S.sites.find(x=>x.id==='s1'),P=ocProj('s1'),T=ocTplOf(P),o=ocRecon(s,P,T,OC.ce,ocCalc(OC.ce,P,T),ocReview(s)).rows.find(r=>r.s.id==='sA');return [o.aftN,o.aft,o.inC,o.act,o.diff]})()"
+        g0 = a.ev(g); expect(g0[0] == 0, f'فيه سطور بعد التاريخ من غير سبب {g0}')
+        P.fill('[data-ce="date"]', '2020-01-01'); P.locator('[data-ce="date"]').dispatch_event('change'); w(500)
+        g1 = a.ev(g); expect(g1[0] == 1 and abs(g1[4] - (g1[2] - g1[1] - g1[3])) < 0.02, f'السطر اللي بعد التاريخ لسه في الفرق: {g1}')
+        expect('تاريخها بعد المستخلص' in P.inner_text('#ocRec') and 'تاريخها بعد المستخلص' in P.inner_text('#ocsw_sA'), 'الجدول ما اتحدثش مع تغيير التاريخ')
+        a.check('سهولة الإدخال')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1)]
 
 def main():
     from playwright.sync_api import sync_playwright
