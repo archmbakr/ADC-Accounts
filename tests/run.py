@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP = os.environ.get('APP', 'index.html')
 MOCK = (Path(__file__).resolve().parent / 'sbmock.js').read_text(encoding='utf-8')
-SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
+SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
 TODAY = date.today()
 d = lambda n: (TODAY - timedelta(days=n)).isoformat()
 
@@ -1030,7 +1030,7 @@ def t_c19(b, port):
         a.p.fill('[data-cl="li|noOv"]', '77'); a.p.wait_for_timeout(200)
         expect(a.ev("OC.ce.data.lines.find(l=>l.id==='li').desc.includes('رقم (77)')"), 'تعديل رقم الفاتورة ما غيّرش البيان')
         a.ev("OC.tab='tree';OC.cur=null;render()"); a.p.wait_for_timeout(400)
-        expect(a.ev("document.querySelectorAll('[data-oc=\"tsdn\"]').length>=0 && /شجرة البنود/.test(document.getElementById('pane').innerText)"), 'تبويب شجرة البنود مش بيفتح')
+        expect(a.ev("document.querySelectorAll('[data-oc=\"tsdn\"]').length>=0 && !!document.querySelector('table.tt-t')"), 'تبويب البنود مش بيفتح')
         a.check('c19')
     finally:
         a.close()
@@ -1049,9 +1049,10 @@ def t_tree20(b, port):
         a.ev("window.confirm=()=>true;OC.tab='tree';OC.cur=null;render()"); a.p.wait_for_timeout(400)
         txt = "document.getElementById('pane').innerText"
         expect(a.ev("/أعمال السباكة/.test(" + txt + ")"), 'بند عليه حركات مش ظاهر في الشجرة')
-        expect(a.ev("!Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='بند موقع تاني')"), 'بند من موقع تاني ظاهر في الشجرة')
-        a.p.select_option('[data-tiadd]', 'بند موقع تاني'); a.p.wait_for_timeout(700)
-        expect(a.ev("Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='بند موقع تاني')"), 'البند المضاف يدويًا ما ظهرش من غير حركات')
+        expect(a.ev("!!!document.querySelector('[data-ttrow=\"بند موقع تاني\"]')"), 'بند من موقع تاني ظاهر في الشجرة')
+        a.p.fill('#ttAddN', 'بند موقع تاني'); a.p.select_option('#ttAddG', 'مجموعة خاصة'); a.p.click('[data-tt="add"]'); a.p.wait_for_timeout(900)
+        a.p.evaluate("document.getElementById('ttSecs').open=true"); a.p.wait_for_timeout(100)
+        expect(a.ev("!!document.querySelector('[data-ttrow=\"بند موقع تاني\"]')"), 'البند المضاف يدويًا ما ظهرش من غير حركات')
         n0 = a.ev("ocProj('s1').data.secs.length")
         a.ev("window.confirm=()=>true;1"); a.p.click('[data-oc="tsclean"]'); a.p.wait_for_timeout(1200)
         n1 = a.ev("ocProj('s1').data.secs.length")
@@ -1090,19 +1091,17 @@ def t_c21(b, port):
         expect(a.ev("document.querySelectorAll('.oc-pbtns .oc-pb').length>=2"), 'زراير «+ سطر» و«+ فواتير» مش مفصولة')
         # (6) + بند جوه الجزء
         a.ev("OC.tab='tree';OC.cur=null;OC.ce=null;OC.dirty=false;render()"); a.p.wait_for_timeout(400)
-        expect(a.ev("/متسجل تحت 2 بنود عامة/.test(document.getElementById('pane').innerText)"), 'التكرار القديم مش ظاهر في الشجرة')
+        expect(a.ev("/مسجّل تحت 2 بنود عامة/.test(document.getElementById('pane').innerText)"), 'التكرار القديم مش ظاهر في الشجرة')
         a.p.select_option('[data-tdup="أعمال السباكة"]', 'مجموعة خاصة'); a.p.wait_for_timeout(600)
         expect(a.ev("igGroups(igPfOfSite('s1')).filter(g=>(g.items||[]).includes('أعمال السباكة')).map(g=>g.name).join()") == 'مجموعة خاصة', 'صلّح التكرار ما اشتغلش')
-        sel = '[data-tpadd="مجموعة تانية|sup"]'
-        a.p.fill(sel, 'توريد بلاط جديد'); a.p.press(sel, 'Enter'); a.p.wait_for_timeout(900)
+        a.p.fill('#ttAddN', 'توريد بلاط جديد'); a.p.select_option('#ttAddT', 'sup'); a.p.select_option('#ttAddG', 'مجموعة تانية'); a.p.click('[data-tt="add"]'); a.p.wait_for_timeout(900)
         expect(a.ev("igGroups(igPfOfSite('s1')).find(g=>g.name==='مجموعة تانية').items.includes('توريد بلاط جديد')"), '«+ بند» ما ضافش البند للبند العام')
         expect(a.ev("itType('توريد بلاط جديد')") == 'sup', '«+ بند» ما حددش نوع البند')
-        expect(a.ev("Array.from(document.querySelectorAll('.chip span')).some(x=>x.textContent==='توريد بلاط جديد')"), 'البند الجديد مش ظاهر في الشجرة')
+        expect(a.ev("!!document.querySelector('[data-ttrow=\"توريد بلاط جديد\"]')"), 'البند الجديد مش ظاهر في الشجرة')
         # (8) المشترك: المدير بينقل في موقع محمود ← تقسيم محمود
         a.ev("const s=S.sites.find(x=>x.id==='s2');s._p='u/u-mah/';s.igMode='';queue('items',newId(),{name:'بند محمود العام',kind:'group',items:[],created:1,_p:'u/u-mah/'});queue('items',newId(),{name:'بند محمود العام',kind:'group',items:[],created:1,_p:''})"); a.p.wait_for_timeout(300)
         a.ev("OC.rows.push({id:'pj3',kind:'proj',site_id:'s2',site_owner:'u-mah',data:{tpl:'tp',secs:[{id:'sm',g:'بند محمود العام',title:'بند محمود العام',parts:{}}],boq:[]}});OC.site='s2';OC.tab='tree';OC.pe=null;render()"); a.p.wait_for_timeout(400)
-        sel3 = '[data-tpadd="بند محمود العام|lab"]'
-        a.p.fill(sel3, 'مصنعيات محمود'); a.p.press(sel3, 'Enter'); a.p.wait_for_timeout(900)
+        a.p.fill('#ttAddN', 'مصنعيات محمود'); a.p.select_option('#ttAddG', 'بند محمود العام'); a.p.click('[data-tt="add"]'); a.p.wait_for_timeout(900)
         expect(a.ev("(S.items||[]).some(r=>r.kind==='group'&&r.name==='بند محمود العام'&&(r._p||'')==='u/u-mah/'&&(r.items||[]).includes('مصنعيات محمود'))"), 'النقل في المشترك ما راحش لتقسيم صاحب الموقع')
         expect(a.ev("!(S.items||[]).some(r=>r.kind==='group'&&(r._p||'')===''&&(r.items||[]).includes('مصنعيات محمود'))"), 'النقل في المشترك عدّل تقسيم المدير')
         a.check('c21')
@@ -1267,9 +1266,9 @@ def t_entry_ok(b, port):
         a.go('__store'); a.p.wait_for_timeout(400)
         a.p.click('#soForm button[type=submit]'); a.p.wait_for_timeout(300)
         t = a.text()
-        expect('من غير سعر' in t and 'هكمّله بعدين' in t, 'فاتورة من غير سعر اتحفظت من غير تنبيه')
+        expect('من غير سعر' in t and 'يُستكمل لاحقًا' in t, 'فاتورة من غير سعر اتحفظت من غير تنبيه')
         a.p.fill('#so_lp_0', '900'); a.p.click('#soForm button[type=submit]'); a.p.wait_for_timeout(300)
-        expect('متسجلة قبل كده' in a.text(), 'مفيش تنبيه لرقم فاتورة متكرر لنفس المورد')
+        expect('مسجّلة من قبل' in a.text(), 'مفيش تنبيه لرقم فاتورة متكرر لنفس المورد')
         n0 = a.ev("SO.d.moves.length")
         a.p.click('[data-f="invDupOk"]'); a.p.wait_for_timeout(500)
         expect(a.ev("SO.d.moves.length") == n0 + 1, '«دي فاتورة تانية — احفظ» ما حفظتش')
@@ -1281,7 +1280,7 @@ def t_entry_ok(b, port):
             expect(w in h, f'«{w}» ظاهر على الشاشة ومش في الطباعة')
         # تقرير المخزن المطبوع
         bd = a.ev("soDocBody({site:S.sites.find(s=>s.id==='s1'),rep:{from:'',to:'',main:'',sub:'',sup:'الحديد ش'}}).body")
-        expect('مش ظاهرة فوق' in bd and 'مورد تاني' in bd, 'تقرير المخزن مش بيقول الفواتير اللي مش ظاهرة وسببها')
+        expect('غير ظاهرة أعلاه' in bd and 'مورد آخر' in bd, 'تقرير المخزن مش بيقول الفواتير اللي مش ظاهرة وسببها')
         bd = a.ev("soDocBody({site:S.sites.find(s=>s.id==='s1'),rep:{from:'',to:'',main:'',sub:'',sup:''}}).body")
         expect('ملاحظات: <b>تسليم الموقع</b>' in bd, 'ملاحظات الفاتورة مش جنبها في تقرير المخزن')
         a.check('إدخال صح')
@@ -1406,10 +1405,197 @@ def t_batch_b(b, port):
     finally:
         a.close()
 
+def safe_seed():
+    sd = batch_b_seed()
+    sd['store_sites'] = [{'site_id': 's1', 'site_name': 'موقع الاختبار 1', 'site_owner': None}]
+    sd['store_items'] = [{'id': 'si1', 'name': 'حديد', 'unit': 'طن', 'deleted': False}]
+    mv = lambda i, ts, q, day=20, **x: {'id': i, 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': d(day), 'deleted': False, 'created_by': 'u-owner', 'created_at': ts, 'updated_at': ts,
+                                        'data': {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'si1', 'qty': q, 'price': 100, **x}}
+    sd['store_moves'] = [mv('x1', '2026-11-01T08:00:00Z', 2), mv('x2', '2026-11-01T09:30:00Z', 3), mv('n1', '2026-11-02T08:00:00Z', 5, 12, bon='bn', inv='77')]
+    sd['docs'] += [doc('expenses/hold1', {'siteId': 's1', 'amount': 999, 'date': d(3), 'item': 'مصروفات تحت المراجعة', 'review': {'hold': True, 'item': 'توريدات حديد'}, 'method': 'cash', 'notes': 'محجوز للتجربة', 'created': 8000}),
+                   doc('items/g9', {'name': 'بند عام جديد', 'kind': 'group', 'items': ['بند برّه'], 'created': 9})]
+    cl = lambda i, amt: {'id': i, 'site_id': 's1', 'engineer': 'u-eng', 'manager': None, 'kind': 'claim', 'status': 'pending', 'updated_at': '2026-12-01T08:00:00Z',
+                         'data': {'amount': amt, 'date': d(3), 'item': 'أعمال السباكة', 'contractor': 'مقاول أحمد', 'notes': 'عهدة ' + i, 'engName': 'م. محمود'}}
+    sd['custody'] = [cl('cu1', 700), cl('cu2', 800), cl('cu3', 900)]
+    return sd
+
+def t_safe1(b, port):
+    """الرفعة 1: ربط الفاتورة القديمة بالمستخلص ثابت + منع الفصل، تعارض جهازين (مخزن/مستخلص/عهدة/ملف المشروع)، العهدة لا تُعتمد مرتين، المستخلص المرفوض محفوظ، نسخة مؤقتة، المحجوز ظاهر، بنود عامة مش أقسام."""
+    a = App(b, port, safe_seed(), OWNER); dl = []
+    a.p.on('dialog', lambda x: (dl.append(x.message), x.accept()))
+    w = a.p.wait_for_timeout
+    site = "S.sites.find(s=>s.id==='s1')"
+    srv = lambda t, i: a.ev(f"window.__DB.{t}.find(x=>x.id==='{i}')")
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1'")
+        a.ev("Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad(),custLoad()]).then(()=>1)"); w(300)
+        k0 = a.ev(f"(()=>{{const m=ocMoves({site},ocProj('s1'),ocTplOf(ocProj('s1'))).find(m=>m.key.startsWith('i:x:'));ocCerts('s1')[0].data.lines.push(ocLineFromMove(m));return m.key}})()")
+        # (12) منع فصل فاتورة داخلة في مستخلص
+        a.ev("SP.type='chk';SP.site='';SP.to='';CHK.open='invmerge'"); a.go('__stmts'); w(400)
+        a.p.click('[data-invsplit]'); w(500)
+        expect(any('داخلة في مستخلص المالك' in m for m in dl), f'الفصل ما اتمنعش ({dl})')
+        expect(a.ev("SO.d.moves.filter(m=>['x1','x2'].includes(m.id)).every(m=>!m.data.bon)"), 'الفاتورة اتفصلت وهي داخلة في مستخلص')
+        # تعديل الفاتورة القديمة (تاريخ + سعر) يحافظ على الربط
+        a.ev("SO.site='s1';SO.tab='moves';SO.mvOpen=true"); a.go('__store'); w(400)
+        a.p.locator('[data-so="invedit"][data-id="x1"],[data-so="invedit"][data-id="x2"]').first.click(); w(300)
+        a.p.fill('#so_date', d(18)); a.p.fill('#so_lp_0', '110'); a.p.fill('#so_inv', '4321')
+        for _ in range(4):
+            a.p.click('#soForm button[type=submit]'); w(400)
+            if a.ev("!SO.form"): break
+            if a.p.locator('[data-so="dupign"]').count(): a.p.locator('[data-so="dupign"]').first.click(); w(300)
+            if a.ev("!SO.form"): break
+        expect(a.ev("!SO.form"), 'تعديل الفاتورة ما اتحفظش: ' + str(a.ev("SO.msg&&SO.msg.t")))
+        X = a.ev(f"(()=>{{const L=ocMoves({site},ocProj('s1'),ocTplOf(ocProj('s1'))).filter(m=>m.key==={json.dumps(k0)});return L.length?[L.length,L[0].date,ocStatus(L[0],ocProj('s1'),ocInKeys('s1'))]:[0]}})()")
+        expect(X == [1, d(18), 'in'], f'تعديل الفاتورة القديمة قطع ربطها بالمستخلص: {X}')
+        # (19) المخزن
+        a.ev("(()=>{const z=window.__DB.store_moves.find(x=>x.id==='n1');z.data={...z.data,price:555}})()")
+        a.ev("(async()=>{const m=SO.d.moves.find(x=>x.id==='n1');soQueue('store_moves','put','n1',{...soClean(m),data:{...m.data,notes:'mine'}});await soFlush()})()"); w(300)
+        expect(srv('store_moves', 'n1')['data']['price'] == 555, 'تعديل الجهاز الآخر في المخزن اتمسح')
+        expect(a.ev("(appLs(LS_SOREJ)||[]).some(o=>o.id==='n1'&&/جهاز آخر/.test(o.why))"), 'تعارض المخزن ما اتسجلش في «لم تُحفظ»')
+        a.ev("(async()=>{for(const q of [6,7]){const m=SO.d.moves.find(x=>x.id==='n1');soQueue('store_moves','put','n1',{...soClean(m),data:{...m.data,qty:q}});await soFlush()}})()"); w(400)
+        expect(srv('store_moves', 'n1')['data']['qty'] == 7, 'تعديلين متتاليين من نفس الجهاز اتحسبوا تعارض')
+        # (17) العهدة
+        a.ev("custApprove('cu1')"); w(700)
+        expect(a.ev("S.exp.filter(e=>e.custodyId==='cu1'&&!e.deleted).map(e=>e.id).join()") == 'cu_cu1' and srv('custody', 'cu1')['status'] == 'approved', 'اعتماد العهدة ما اشتغلش أو مصروفها مش برقم ثابت')
+        a.ev("(()=>{window.__DB.custody.find(x=>x.id==='cu2').status='approved'})()"); a.ev("custApprove('cu2')"); w(700)
+        expect(a.ev("S.exp.filter(e=>e.custodyId==='cu2').length") == 0, 'عهدة اعتُمدت من جهاز آخر اتسجلت تاني')
+        a.ev("(()=>{const z=window.__DB.custody.find(x=>x.id==='cu3');z.data={...z.data,amount:950};const r=CU.rows.find(x=>x.id==='cu3');custPut({...r,data:{...r.data,notes:'mine'}})})()"); w(700)
+        expect(srv('custody', 'cu3')['data']['amount'] == 950 and a.ev("custFailed().length") == 1, 'تعارض العهدة مسح تعديل الجهاز الآخر')
+        # (18) مستخلص مرفوض
+        a.ev("window.__FAIL={certs:()=>({message:'row-level security',code:'42501'})};ctQueue({op:'put',id:'zz',row:{id:'zz',site_id:'s1',contractor:'مقاول أحمد',no:9,status:'draft',data:{item:'أعمال السباكة',date:'2026-12-01'}}});ctFlush().then(()=>{window.__FAIL=null;S.sel='__certs';render()})"); w(600)
+        expect(a.p.locator('#ctRejCard').count() == 1, 'المستخلص المرفوض ضاع')
+        a.p.click('[data-ctrej="retry"]'); w(600)
+        expect(bool(srv('certs', 'zz')) and a.p.locator('#ctRejCard').count() == 0, 'إعادة محاولة المستخلص المرفوض ما اشتغلتش')
+        a.ev("(()=>{const z=window.__DB.certs.find(x=>x.id==='cc1');z.data={...z.data,cum:61000};const c=CT.rows.find(x=>x.id==='cc1');ctSave({...c,data:{...c.data,notes:'mine'}})})()"); w(600)
+        expect(srv('certs', 'cc1')['data']['cum'] == 61000, 'تعارض المستخلص مسح تعديل الجهاز الآخر')
+        # (13) ملف المشروع
+        n = len(dl)
+        a.ev("(async()=>{const z=window.__DB.owner_docs.find(x=>x.id==='pj');z.data={...z.data,secs:[...z.data.secs,{id:'sB',g:'قسم من جهاز آخر',title:'قسم من جهاز آخر',parts:{}}]};const P=ocProj('s1'),D=ocClone(P.data);D.note='ملاحظتي';await ocPut({...P,data:D})})()"); w(400)
+        P = srv('owner_docs', 'pj')['data']
+        expect(P.get('note') == 'ملاحظتي' and any(s['id'] == 'sB' for s in P['secs']) and len(dl) == n, 'دمج تعديلين مختلفين في ملف المشروع ما اشتغلش')
+        a.ev("(async()=>{const z=window.__DB.owner_docs.find(x=>x.id==='pj');z.data={...z.data,note:'من جهاز آخر'};const P=ocProj('s1'),D=ocClone(P.data);D.note='تعديل ثاني';await ocPut({...P,data:D})})()"); w(400)
+        expect(len(dl) == n + 1 and 'جهاز آخر' in dl[-1], 'تعارض نفس الخانة في ملف المشروع ما سألش')
+        # (15) المحجوز للمراجعة
+        expect(a.ev(f"ocSkipped({site},ocProj('s1'),ocTplOf(ocProj('s1'))).some(m=>m.key==='e:hold1'&&m.hold&&m.item==='توريدات حديد')"), 'المصروف المحجوز مش ظاهر في «غير داخلة»')
+        # (10) بنود عامة مش أقسام
+        a.ev("OC.tab='certs';OC.cur='oc1';OC.ce=null;OC.dirty=false"); a.go('__ocert'); w(500)
+        expect(a.p.locator('#ocMiss').count() == 1 and 'بند عام جديد' in a.p.inner_text('#ocMiss'), 'تنبيه البنود العامة اللي مش أقسام مش ظاهر')
+        a.p.click('[data-ocmiss="add"][data-g="بند عام جديد"]'); w(500)
+        expect(any(s['g'] == 'بند عام جديد' for s in srv('owner_docs', 'pj')['data']['secs']), '«أضفه» ما ضافش القسم')
+        # (14) نسخة مؤقتة وتحذير
+        a.p.fill('[data-cl="l1|totQ"]', '3'); a.ev("ocDrTick()")
+        expect(a.ev("(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented})()"), 'مفيش تحذير قبل قفل الصفحة')
+        a.ev("OC.ce=null;OC.dirty=false;OC.drK=null;render()"); w(300)
+        expect(a.p.locator('#ocDraft').count() == 1, 'النسخة المؤقتة مش معروضة')
+        a.p.click('[data-ocdr="use"]'); w(300)
+        expect(str(a.ev("OC.ce.data.lines.find(l=>l.id==='l1').totQ")) == '3' and a.ev("OC.dirty"), 'استرجاع التعديل ما اشتغلش')
+        a.p.locator('[data-oc="csave"]').first.click(); w(500)
+        expect(a.ev("!ocDrAll().oc1"), 'النسخة المؤقتة فضلت بعد الحفظ')
+        a.check('الرفعة 1')
+    finally:
+        a.close()
+
+NAME_MERGE = """window.__RPC=Object.assign(window.__RPC||{},{name_merge:(a,DB)=>{const o=a.old_name,n=a.new_name;
+  for(const r of DB.docs){if(/expenses\\//.test(r.path)&&r.data.item===o)r.data={...r.data,item:n,updated:Date.now()};
+    if(/items\\//.test(r.path)){if(r.data.kind==='group'){if((r.data.items||[]).includes(o))r.data={...r.data,items:[...new Set(r.data.items.map(x=>x===o?n:x))]}}else if(r.data.name===o)r.data={...r.data,name:n}}}
+  for(const m of DB.store_moves||[])if(m.data.sitem===o)m.data={...m.data,sitem:n};
+  for(const c of DB.certs||[])if(c.data.item===o)c.data={...c.data,item:n};return null}});1"""
+
+def items_seed():
+    sd = safe_seed()
+    sd['docs'] += [doc('items/g2', {'name': 'أعمال الرخام', 'kind': 'group', 'items': ['توريدات رخام'], 'created': 2}),
+                   doc('items/i7', {'name': 'توريدات رخام', 'type': 'sup', 'created': 4}),
+                   doc('expenses/s2x', {'siteId': 's2', 'amount': 50, 'date': d(3), 'item': 'توريدات حديد', 'contractor': 'مورد الحديد', 'method': 'cash', 'notes': 'موقع آخر', 'created': 7100})]
+    sd['owner_docs'][0]['data']['secs'].append({'id': 'sM', 'g': 'أعمال الرخام', 'title': 'أعمال الرخام', 'parts': {}})
+    sd['owner_docs'].insert(1, {'id': 'oc0', 'kind': 'cert', 'site_id': 's1', 'site_owner': None, 'data': {'no': 1, 'date': d(10), 'status': 'approved', 'lines': [{'id': 'a1', 's': 'sA', 'part': 'sup', 'src': 'i:b:bn', 'desc': 'فاتورة معتمدة', 'rate': 500, 'cq': 1, 'prevQ': 0, 'totQ': 1, 'pct': 100}]}})
+    sd['owner_docs'][2]['data']['no'] = 2
+    sd['owner_docs'][2]['data']['lines'].append({'id': 'a2', 's': 'sA', 'part': 'sup', 'src': 'i:b:bn', 'desc': 'فاتورة معتمدة', 'rate': 500, 'cq': 1, 'prevQ': 1, 'totQ': 1, 'pct': 100, 'srcCert': 1})
+    return sd
+
+def t_items1(b, port):
+    """البنود من مكان واحد: جدول البنود (راجع واحفظ/تراجع/أثر)، نقل فاتورة أو بند من سطر المستخلص، البحث في الموقع كله، تغيير الاسم في كل مكان، والمعتمد ثابت، وعدد الجرس."""
+    a = App(b, port, items_seed(), OWNER); w = a.p.wait_for_timeout
+    a.p.on('dialog', lambda x: x.accept())
+    S1 = "S.sites.find(s=>s.id==='s1')"
+    srv = lambda t, i: a.ev(f"window.__DB.{t}.find(x=>x.id==='{i}')")
+    ln = lambda i: a.ev(f"(()=>{{const l=OC.ce.data.lines.find(x=>x.id==='{i}');return [l.s,l.part]}})()")
+    try:
+        a.ev(NAME_MERGE); a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1'")
+        a.ev("Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad(),custLoad()]).then(()=>1)"); w(300)
+        ap0 = json.dumps(srv('owner_docs', 'oc0')['data'], sort_keys=True)
+        # سطر جديد في المسودة من الفاتورة القديمة
+        a.ev("OC.tab='certs';OC.cur='oc1';OC.ce=null;render()"); w(400)
+        k0 = a.ev(f"ocMoves({S1},ocProj('s1'),ocTplOf(ocProj('s1'))).find(m=>m.key.startsWith('i:x:')).key")
+        # البحث: بالمبلغ ← النتيجة ← أدخلها
+        a.p.fill('#ocFq', '500'); w(500)
+        expect(a.p.locator('#ocFres .oc-fx').count() >= 2, 'البحث بالمبلغ ما لقاش الفواتير')
+        t = a.p.inner_text('#ocFres'); expect('رقم 1 (معتمد)' in t and 'لم تدخل أي مستخلص' in t, f'حالة الفاتورة في المستخلص مش ظاهرة: {t[:300]}')
+        a.p.click(f'#ocFres [data-tt="in"][data-key="{k0}"]'); w(400)
+        lid = a.ev(f"OC.ce.data.lines.find(l=>l.src==={json.dumps(k0)}).id")
+        expect(ln(lid) == ['sA', 'sup'], '«أدخلها» ما دخلتش الفاتورة')
+        a.p.fill('#ocFq', 'محجوز للتجربة'); w(500)
+        expect('محجوز' in a.p.inner_text('#ocFres'), 'المصروف المحجوز مش ظاهر في البحث')
+        # ⋯ على السطر ← نقل الفاتورة دي بس
+        a.p.click(f'[data-tt="ln"][data-id="{lid}"]'); w(300)
+        a.p.click(f'[data-tt="act"][data-k="mv"][data-at="line:{lid}"]'); w(300)
+        a.p.fill('#ocAct [data-acto]', 'بند مش موجود'); a.p.press('#ocAct [data-acto]', 'Tab'); w(200)
+        expect(a.p.locator('#ocAct [data-tt="go"]').is_disabled(), 'النقل متاح لبند مش في القائمة')
+        a.p.fill('#ocAct [data-acto]', 'توريدات رخام'); a.p.press('#ocAct [data-acto]', 'Tab'); w(200)
+        t = a.p.inner_text('#ocAct'); expect('أعمال الرخام' in t and 'في المسودة' in t, f'بيان الأثر ناقص: {t}')
+        a.p.click('#ocAct [data-tt="go"]'); w(900)
+        expect(srv('store_moves', 'x1')['data']['sitem'] == 'توريدات رخام' and srv('store_moves', 'x2')['data']['sitem'] == 'توريدات رخام', 'نقل الفاتورة ما وصلش للخادم')
+        expect(srv('store_moves', 'n1')['data']['sitem'] == 'توريدات حديد', 'نقل فاتورة واحدة نقل غيرها')
+        expect(ln(lid) == ['sM', 'sup'] and a.ev("OC.dirty"), f'سطر المسودة ما اتنقلش مع الفاتورة: {ln(lid)}')
+        expect(a.ev(f"ocMoves({S1},ocProj('s1'),ocTplOf(ocProj('s1'))).filter(m=>m.key==={json.dumps(k0)}).length") == 1, 'النقل قطع ربط الفاتورة')
+        a.p.locator('[data-oc="csave"]').first.click(); w(500)
+        # A) الجدول: تغيير من غير حفظ لا يغيّر شيئًا
+        a.ev("OC.tab='tree';OC.cur=null;OC.ce=null;OC.dirty=false;render()"); w(400)
+        g = '[data-tts="g"][data-n="توريدات حديد"]'
+        a.p.select_option(g, 'أعمال الرخام'); w(200)
+        a.p.select_option('[data-tts="t"][data-n="بند برّه"]', 'lab'); w(200)
+        expect(a.ev("igOf('توريدات حديد',igPfOfSite('s1'))") == 'أعمال الخرسانة' and a.p.locator('.tt-bar').count() == 1, 'التغيير اتحفظ من غير «راجع واحفظ»')
+        a.p.click('[data-tt="rv"]'); w(300); t = a.p.inner_text('#ttRv')
+        expect('مشترك' in t and 'موقع الاختبار 2' in t and 'المعتمدة' in t and 'ويبقى في مكانه' in t, f'بيان أثر الجدول ناقص: {t}')
+        a.p.click('[data-tt="save"]'); w(900)
+        expect(a.ev("igOf('توريدات حديد',igPfOfSite('s1'))") == 'أعمال الرخام' and a.ev("itType('بند برّه')") == 'lab', 'حفظ الجدول ما اشتغلش')
+        l2 = [l for l in srv('owner_docs', 'oc1')['data']['lines'] if l['id'] == 'a2'][0]
+        expect(l2['s'] == 'sA', 'سطر داخل من مستخلص معتمد اتنقل')
+        a.p.click('[data-tt="undo"]'); w(900)
+        expect(a.ev("igOf('توريدات حديد',igPfOfSite('s1'))") == 'أعمال الخرسانة' and a.ev("itType('بند برّه')") == 'srv', '«تراجع» ما رجّعش التغييرات')
+        # الحركات تحت البند
+        a.p.click('[data-tt="open"][data-v="%s"]' % a.ev("regNormK('توريدات رخام')")); w(300)
+        expect(a.p.locator('.tt-x .oc-fx').count() == 1, 'حركات البند مش ظاهرة في الجدول')
+        # تغيير الاسم في كل مكان
+        a.p.click('[data-tt="act"][data-k="ren"][data-n="توريدات حديد"]'); w(300)
+        a.p.fill('#ocAct [data-acto]', 'توريدات حديد تسليح'); a.p.press('#ocAct [data-acto]', 'Tab'); w(200)
+        expect('كل المواقع' in a.p.inner_text('#ocAct'), 'أثر تغيير الاسم مش ظاهر')
+        a.p.click('#ocAct [data-tt="go"]'); w(2600)
+        expect(srv('store_moves', 'n1')['data']['sitem'] == 'توريدات حديد تسليح' and a.ev("S.exp.every(e=>e.item!=='توريدات حديد')") and a.ev("igOf('توريدات حديد تسليح',igPfOfSite('s1'))") == 'أعمال الخرسانة', 'تغيير الاسم ما وصلش للفواتير أو المصروفات أو البند العام')
+        # الاسم من صفحة «البنود» يصل للفواتير أيضًا
+        a.ev("ocRenGo('توريدات حديد تسليح','توريدات حديد').then(e=>window.__rn=e)"); w(2000)
+        expect(a.ev("window.__rn") == '' and srv('store_moves', 'n1')['data']['sitem'] == 'توريدات حديد', f'تغيير الاسم الثاني فشل: {a.ev("window.__rn")}')
+        # نقل مصروف من البحث
+        a.ev("OC.tab='certs';OC.cur='oc1';OC.ce=null;OC.fq='من غير بند عام';render()"); w(400)
+        a.p.click('#ocFres [data-tt="act"][data-k="mv"][data-key="e:zo1"]'); w(300)
+        a.p.fill('#ocAct [data-acto]', 'أعمال السباكة'); a.p.press('#ocAct [data-acto]', 'Tab'); w(200)
+        a.p.click('#ocAct [data-tt="go"]'); w(800)
+        expect(a.ev("S.exp.find(e=>e.id==='zo1').item") == 'أعمال السباكة' and a.ev("S.exp.find(e=>e.id==='zo1').amount") == 777, 'نقل المصروف ما اشتغلش')
+        expect(json.dumps(srv('owner_docs', 'oc0')['data'], sort_keys=True) == ap0, 'المستخلص المعتمد اتغيّر')
+        # الجرس
+        a.ev("custApprove('cu1')"); w(2200)
+        n = a.ev("document.querySelector('#ntBtn .bd').textContent"); r = a.ev("(()=>{WAITM={at:0,v:null};OCWC.clear();rMemoClear();return String(waitAll().n)})()")
+        expect(n == r, f'عدد الجرس متأخر: {n} والفعلي {r}')
+        expect('بانتظارك' in (a.ev("document.getElementById('ntBtn').getAttribute('aria-label')") or ''), 'الجرس من غير وصف')
+        a.check('البنود من مكان واحد')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1)]
 
 def main():
     from playwright.sync_api import sync_playwright
