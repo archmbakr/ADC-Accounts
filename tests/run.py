@@ -1018,7 +1018,7 @@ def t_c19(b, port):
         lid = a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').id")
         expect(a.ev("!!document.getElementById('ocpt_'+OC.ce.data.lines.find(l=>l.src==='e:xp1').s+'_srv')"), 'إجمالي الجزء مش ظاهر على الشاشة')
         a.p.fill('[data-cl="' + lid + '|rate"]', '4000'); a.p.wait_for_timeout(200)
-        a.ev("ocRefresh(OC.ce,S.sites.find(x=>x.id==='s1'),ocProj('s1'),ocTplOf(ocProj('s1')));render()"); a.p.wait_for_timeout(300)
+        a.ev("ocRefresh(OC.ce,S.sites.find(x=>x.id==='s1'),ocProj('s1'),ocTplOf(ocProj('s1')));OCTY=0;render()"); a.p.wait_for_timeout(300)
         expect(a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').rate") == '4000' and a.ev("OC.ce.data.lines.find(l=>l.src==='e:xp1').stVal") == 5000, 'تعديل قيمة الفاتورة ما اتثبتش بعد التحديث')
         expect(a.ev("!!document.querySelector('[data-oc=\"valreset\"]')"), 'زرار «رجّعها» مش ظاهر')
         a.p.click('[data-oc="valreset"]'); a.p.wait_for_timeout(250)
@@ -1592,10 +1592,65 @@ def t_items1(b, port):
     finally:
         a.close()
 
+def t_type1(b, port):
+    """الكتابة في المستخلص لا تنقطع: الرسم في الخلفية ينتظر، المؤشر يرجع، تعليم الفواتير فوري، ما يُكتب أثناء الحفظ لا يضيع، والأقسام تُطوى."""
+    sd = items_seed()
+    dr = [r for r in sd['owner_docs'] if r['id'] == 'oc1'][0]
+    dr['data']['lines'] += [{'id': f'z{j}', 's': 'sA' if j % 2 else 'sM', 'part': 'lab', 'desc': f'سطر {j}', 'rate': 10, 'prevQ': 0, 'totQ': 1, 'pct': 100} for j in range(60)]
+    a = App(b, port, sd, OWNER); P = a.p; w = P.wait_for_timeout
+    P.on('dialog', lambda x: x.accept())
+    foc = "document.activeElement&&document.activeElement.dataset.cl"
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1'")
+        a.ev("Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad(),custLoad()]).then(()=>1)"); w(300)
+        a.ev("OC.tab='certs';OC.cur='oc1';OC.ce=null;render()"); w(500)
+        # الطي
+        expect(P.locator('[data-cl="z1|note"]').count() == 0 and P.locator('#ocsh_sA').count() == 1, 'أقسام المستخلص الكبير مش مطوية')
+        tot = a.ev("document.getElementById('ocsh_sA').textContent")
+        P.click('[data-ocfold="sA"]'); w(300)
+        expect(P.locator('[data-cl="z1|note"]').count() == 1 and P.locator('[data-cl="z2|note"]').count() == 0, 'فتح قسم واحد ما اشتغلش')
+        P.click('[data-ocsec="sM"]'); w(500)
+        expect(P.locator('[data-cl="z2|note"]').count() == 1, 'الضغط على اسم البند في الملخص ما فتحش القسم')
+        # كتابة مع رسم في الخلفية كل حرف
+        P.click('[data-cl="z1|note"]')
+        for ch in 'ملاحظة طويلة':
+            P.keyboard.type(ch); a.ev("render()"); w(30)
+        expect(a.ev(foc) == 'z1|note' and P.input_value('[data-cl="z1|note"]') == 'ملاحظة طويلة', 'الكتابة انقطعت بسبب الرسم في الخلفية')
+        w(3000)
+        expect(a.ev(foc) == 'z1|note' and a.ev("OC.ce.data.lines.find(l=>l.id==='z1').note") == 'ملاحظة طويلة', 'المؤشر خرج من الخانة بعد الرسم المؤجل')
+        P.keyboard.type('!'); w(50)
+        expect(P.input_value('[data-cl="z1|note"]') == 'ملاحظة طويلة!', 'المؤشر رجع في مكان غلط')
+        # رقم: الإجمالي يتحدث فورًا
+        P.fill('[data-cl="z1|totQ"]', '5'); w(50)
+        expect(a.ev("document.getElementById('ocv_z1').textContent") == '50', 'الإجمالي ما اتحدثش أثناء الكتابة')
+        # تعليم الفواتير فوري
+        P.click('[data-oc="mvopen"][data-s="sA"][data-p="sup"]'); w(400)
+        n0 = a.ev("OC.ce.data.lines.length")
+        a.ev("window.__r=0;{const o=ocRender;ocRender=function(){__r++;return o.apply(this,arguments)}}0")
+        cb = P.locator('[data-mvck]:not(:checked):not(:disabled)'); k = [cb.nth(i).get_attribute('data-mvck') for i in range(min(2, cb.count()))]
+        for x in k: P.click(f'[data-mvck="{x}"]')
+        expect(len(k) >= 1 and a.ev("OC.ce.data.lines.length") == n0 + len(k) and a.ev("__r") == 0, 'تعليم الفاتورة لسه بيعيد رسم الصفحة كل مرة')
+        w(2200); expect(a.ev("__r") >= 1 and a.ev("OC.ce.data.lines.length") == n0 + len(k), 'الصفحة ما اتحدثتش بعد آخر علامة')
+        # كتابة أثناء الحفظ
+        a.ev("{const o=ocPut;ocPut=async function(r){const x=await new Promise(z=>setTimeout(z,900));return o.apply(this,arguments)}}0")
+        P.locator('[data-oc="csave"]').first.click(); w(150)
+        expect('جارٍ الحفظ' in P.locator('[data-oc="csave"]').first.inner_text(), 'مفيش علامة إن الحفظ شغال')
+        P.fill('[data-cl="z3|note"]', 'أثناء الحفظ'); w(4500)
+        sv = a.ev("window.__DB.owner_docs.find(r=>r.id==='oc1').data.lines")
+        expect([l for l in sv if l['id'] == 'z1'][0].get('note') == 'ملاحظة طويلة!', 'الحفظ ما وصلش')
+        expect(a.ev("OC.dirty") and P.input_value('[data-cl="z3|note"]') == 'أثناء الحفظ', 'اللي اتكتب أثناء الحفظ ضاع')
+        P.locator('[data-oc="csave"]').first.click(); w(3500)
+        sv = a.ev("window.__DB.owner_docs.find(r=>r.id==='oc1').data.lines")
+        expect([l for l in sv if l['id'] == 'z3'][0].get('note') == 'أثناء الحفظ' and not a.ev("OC.dirty") and not a.ev("OC.conf"), 'الحفظ التاني ما اشتغلش')
+        a.check('سرعة المستخلص')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1)]
 
 def main():
     from playwright.sync_api import sync_playwright
