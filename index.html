@@ -99,6 +99,7 @@ table.j-t td.date,table.j-t td.num{white-space:nowrap}table.j-t .j-notes{min-wid
  .crm-i.st-r .dif{color:#d64535}.crm-i.st-g .dif{color:#2e9e5b}.crm-i small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.crm-c{margin:-2px 0 6px}}
 #ocNp table{min-width:0;width:100%}
 @media (max-width:700px){#ocNp th,#ocNp td{padding:7px 5px;font-size:13px;white-space:normal}#ocNp td.n{white-space:nowrap}#ocNp th{font-size:11.5px}}
+@media (max-width:700px){#prgCard table{min-width:0;width:100%}#prgCard th,#prgCard td{padding:7px 4px;font-size:13px}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"></script><script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"><\/script>')</script></head><body>
 <title>ADC حسابات المواقع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6875,6 +6876,11 @@ function queue(col,id,data){BALM=null;rMemoClear();if(typeof ocWaitClear==="func
   const prev=S.pending.find(p=>p.col===col&&p.id===id);let base=prev?prev.base:undefined;
   if(base===undefined&&APP&&CF_COLS.has(col)){const sv=(S.srv[COLS[col]]||[]).find(x=>x.id===id);if(sv)base=sv.updated||0}
   S.pending=S.pending.filter(p=>!(p.col===col&&p.id===id));S.pending.push(base===undefined?{col,id,data:d,pfx}:{col,id,data:d,pfx,base});savePending();merge();flush()}
+/* 25/12: حفظ عدة حركات دفعة واحدة (رسمة وحفظ واحد بدل مرة لكل حركة) */
+function queueMany(col,list){BALM=null;rMemoClear();if(typeof ocWaitClear==="function")ocWaitClear();
+  const ids=new Set(list.map(x=>x.id)),old=new Map(S.pending.filter(p=>p.col===col&&ids.has(p.id)).map(p=>[p.id,p])),sv=new Map((S.srv[COLS[col]]||[]).map(x=>[x.id,x])),add=[];
+  for(const {id,data} of list){const pfx=pfxFor(col,data),d={...data};delete d._p;delete d.pending;const pv=old.get(id);let base=pv?pv.base:undefined;if(base===undefined&&APP&&CF_COLS.has(col)&&sv.has(id))base=sv.get(id).updated||0;add.push(base===undefined?{col,id,data:d,pfx}:{col,id,data:d,pfx,base})}
+  S.pending=S.pending.filter(p=>!(p.col===col&&ids.has(p.id))).concat(add);savePending();merge();flush()}
 /* ---------- edit conflicts (edited offline while someone else changed the same record) ---------- */
 const CF_COLS=new Set(['sites','expenses','deposits','counts']),LS_CONF='adc_conflicts_v1';
 const cfIs=(p,sv)=>p.base!==undefined&&!!sv&&(sv.updated||0)>p.base&&(sv.updated||0)!==((p.data&&p.data.updated)||0)&&JSON.stringify(cfPick(sv))!==JSON.stringify(cfPick(p.data));
@@ -7501,6 +7507,7 @@ function renderSite(){
     <div class="pop-wrap"><button type="button" class="more-btn" data-pop="siteMenu" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">⋯</span> خيارات الموقع</button>
     <div class="pop pop-end" id="siteMenu" role="menu" hidden>
     ${S.canWrite&&canEntry(site)?'<button role="menuitem" id="impOpen">استيراد من Excel</button>':''}
+    ${siteBoss(site)&&S.exp.some(e=>e.siteId===site.id)||(siteBoss(site)&&prgBatches(site).length)?`<button role="menuitem" data-prg="open" data-site="${esc(site.id)}">نقل مصروفات شهر إلى السلة…</button>`:''}
     ${APP&&typeof entCan==='function'&&entCan(site.id)&&!ENT.missing?`<button role="menuitem" data-entsite="${esc(site.id)}" data-on="${entOn(site.id)?'':'1'}">${entOn(site.id)?'إنهاء وضع تسجيل البيانات القديمة':'وضع تسجيل البيانات القديمة…'}</button>`:''}
     ${APP?'':'<button role="menuitem" data-print="site">طباعة كشف الحساب / PDF</button>'}
     ${APP&&typeof siteBoss==='function'&&siteBoss(site)?`<button role="menuitem" data-stabgo="sum" data-igopen="1">البنود العامة لهذا الموقع</button>`:''}
@@ -7510,6 +7517,7 @@ function renderSite(){
   </div></div>
   ${siteTabsHTML(site,st)}
   <div data-stab="mov"${hid('mov')}>
+  ${purgeCard(site)}
   ${importCard(site)}
   ${S.canWrite&&!canEntry(site)?`<div class="card"><p class="note" style="margin:0"><b>اطلاع فقط:</b> هذا الموقع يخص صاحبه، ويمكنك عرض حساباته وطباعتها دون تعديل.</p></div>`:''}
   ${S.canWrite&&!canEditRec(site)&&canEntry(site)?`<div class="card"><p class="note" style="margin:0">هذا الموقع يخص صاحبه. يمكنك تسجيل مصروفات وإيداعات فيه، وتعديل ما سجّلته أنت فقط.</p></div>`:''}
@@ -9415,6 +9423,42 @@ function impRecon(site){
     ${before.length?`<p class="note">الموقع فيه قبل الاستيراد <b>${before.length}</b> ${kind==='dep'?'إيداع':'مصروف'} بـ <b>${fmt(sum(before))}</b>. بعد الاستيراد إجمالي ${kind==='dep'?'إيداعات':'مصروفات'} سيصبح الموقع <b>${fmt(Math.round((sum(before)+add)*100)/100)}</b>، أي أنه لن يساوي إجمالي الملف إذا كانت هذه الحركات القديمة غير موجودة في الملف.</p>`:''}
   </div>`;
 }
+/* 25/12: نقل مصروفات شهر كامل إلى سلة المهملات (واسترجاعها دفعة واحدة).
+   تبقى في مكانها: مصروفات العهدة (custodyId) والمصروفات الداخلة سطورًا في مستخلص المالك. */
+const prgMon=m=>m?m.slice(5)+' - '+m.slice(0,4):'بلا تاريخ';
+function prgKeepWhy(e,inK){if(e.custodyId)return 'من عهدة مهندس';if(inK.has('e:'+e.id))return 'داخل مستخلص المالك';if(!canEditRec(e))return 'غير مسموح لك بتعديله';return ''}
+function prgKeys(siteId){const K=new Set(ocInKeys(siteId)),c=OC.ce;if(c&&c.site_id===siteId)for(const l of c.data.lines||[])if(l.src)K.add(l.src);
+  for(const x of ocCerts(siteId))for(const l of x.data.lines||[])for(const q of l.sub||[])if(q.eid)K.add('e:'+q.eid);return K}
+function prgMonths(site){const K=prgKeys(site.id),M=new Map();
+  for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv)continue;const m=(e.date||'').slice(0,7);let x=M.get(m);if(!x)M.set(m,x={m,go:[],keep:[]});const why=prgKeepWhy(e,K);why?x.keep.push({e,why}):x.go.push(e)}
+  return [...M.values()].sort((a,b)=>a.m.localeCompare(b.m))}
+function prgBatches(site){const M=new Map();for(const x of S.trash||[])if(x.col==='expenses'&&x.siteId===site.id&&x.delBatch){let b=M.get(x.delBatch);if(!b)M.set(x.delBatch,b={id:x.delBatch,at:x.deletedAt||0,L:[]});b.L.push(x)}return [...M.values()].sort((a,b)=>b.at-a.at)}
+function purgeCard(site){const P=S.prg;if(!P||P.siteId!==site.id||!siteBoss(site))return '';
+  const head=`<div class="card" id="prgCard"><div class="row" style="justify-content:space-between;align-items:center"><div class="sec-h" style="margin:0">نقل مصروفات شهر إلى سلة المهملات</div><button type="button" class="ghost" data-prg="close">إغلاق ✕</button></div>`;
+  if(!OC.loaded)return head+'<p class="note">جارٍ تحميل مستخلصات المالك للتأكد من الحركات المرتبطة بها…</p></div>';
+  const L=prgMonths(site),B=prgBatches(site),S1=a=>r2(a.reduce((t,e)=>t+amt(e),0));
+  return head+`<p class="note">لا تتأثر الإيداعات ولا فواتير المخزن. تبقى مصروفات العهدة والمصروفات الداخلة في مستخلص المالك في مكانها. يمكن استرجاع الشهر كله من هنا ما دامت السلة لم تُفرَّغ.</p>
+  ${S.downloads?'<p><button type="button" class="ghost" data-prg="xl">نزّل نسخة Excel من الموقع أولًا</button></p>':''}
+  ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>الشهر</th><th>المصروفات</th><th>الإجمالي</th><th>يبقى في مكانه</th><th></th></tr></thead><tbody>${L.map(x=>{const op=P.open===x.m;return `<tr><td class="b">${esc(prgMon(x.m))}</td><td class="num plain">${x.go.length}</td><td class="num">${fmt(S1(x.go))}</td><td>${x.keep.length?`<button type="button" class="linkish" data-prg="keep" data-m="${esc(x.m)}">${x.keep.length} بـ ${fmt(S1(x.keep.map(k=>k.e)))}</button>`:'—'}</td><td>${x.go.length?`<button type="button" class="danger" data-prg="go" data-m="${esc(x.m)}">نقل إلى السلة</button>`:''}</td></tr>${op?`<tr><td colspan="5"><p class="note">لا تضع هذه الصفوف في ملف الاستيراد حتى لا تتكرر:</p><div class="tbl-wrap"><table><tbody>${x.keep.map(({e,why})=>`<tr><td class="date">${esc(e.date||'')}</td><td class="num">${fmt(amt(e))}</td><td class="tl">${esc(e.notes||'')}</td><td>${esc(e.item||'')}</td><td><small>${esc(why)}</small></td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`}).join('')}</tbody></table></div>`:'<p class="note">لا توجد مصروفات في هذا الموقع.</p>'}
+  ${B.length?`<h4>شهور في السلة</h4>${B.map(b=>`<div class="row" style="gap:8px;align-items:center;padding:4px 0"><span>${esc([...new Set(b.L.map(e=>prgMon((e.date||'').slice(0,7))))].join('، '))} — <b>${b.L.length}</b> مصروف بـ <b>${fmt(S1(b.L))}</b> <small class="note">${esc(stamp(b.at))}</small></span><button type="button" class="ghost" data-prg="back" data-b="${esc(b.id)}">استرجاع</button></div>`).join('')}`:''}</div>`}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-prg]');if(!b)return;const a=b.dataset.prg,site=S.sites.find(s=>s.id===(b.dataset.site||(S.prg&&S.prg.siteId)));if(!site||!siteBoss(site))return;
+  if(a==='open'){S.prg={siteId:site.id};if(!OC.loaded)ocLoad().then(()=>render());render();const c=document.getElementById('prgCard');if(c)c.scrollIntoView({block:'start'});return}
+  if(a==='close'){S.prg=null;render();return}
+  if(a==='xl'){exportExcel(site.id);return}
+  if(a==='keep'){S.prg.open=S.prg.open===b.dataset.m?'':b.dataset.m;render();return}
+  if(!OC.loaded)return;
+  const S1=L=>fmt(r2(L.reduce((t,e)=>t+amt(e),0))),now=Date.now();
+  if(a==='go'){if(!navigator.onLine||!SB){flash('نقل الشهر يحتاج إلى اتصال بالإنترنت.',1);return}
+    /* آخر نسخة من مستخلصات المالك قبل النقل، حتى لا تُنقل حركة داخلة في مستخلص */
+    b.disabled=true;try{const q=await netTO(SB.from('owner_docs').select('*'),10000);if(q.error&&!/relation|does not exist|schema cache/i.test(q.error.message||''))throw q.error;if(!q.error)OC.rows=q.data||[]}catch(e){flash('تعذّر التأكد من مستخلصات المالك، فلم يُنقل شيء. حاول مرة أخرى.',1);render();return}
+    const x=prgMonths(site).find(z=>z.m===b.dataset.m);if(!x||!x.go.length)return;
+    if(!confirm('نقل '+x.go.length+' مصروف بإجمالي '+S1(x.go)+' من شهر '+prgMon(x.m)+' في «'+site.name+'» إلى سلة المهملات؟'+(x.keep.length?'\n\nيبقى في مكانه: '+x.keep.length+' (عهدة أو داخل مستخلص المالك).':'')+'\n\nيمكنك استرجاعها كلها.')){render();return}
+    const id='b'+newId(),nm=lsGet(LS_BY)||S.myName||'';queueMany('expenses',x.go.map(e=>({id:e.id,data:{...clean(e),deleted:true,deletedAt:now,deletedBy:nm,deletedById:S.uid||'',delBatch:id,updated:now}})));
+    logChange('delete','files',{siteId:site.id,details:'نقل مصروفات شهر '+prgMon(x.m)+' إلى سلة المهملات: '+x.go.length+' مصروف بـ '+S1(x.go)});flash('نُقل '+x.go.length+' مصروف من شهر '+prgMon(x.m)+' إلى السلة.');render();return}
+  if(a==='back'){const x=prgBatches(site).find(z=>z.id===b.dataset.b);if(!x)return;const ms=new Set(x.L.map(e=>(e.date||'').slice(0,7))),K=prgKeys(site.id),cur=S.exp.filter(e=>e.siteId===site.id&&!e._priv&&ms.has((e.date||'').slice(0,7))&&!prgKeepWhy(e,K));
+    if(!confirm('استرجاع '+x.L.length+' مصروف بإجمالي '+S1(x.L)+'؟'+(cur.length?'\n\n⚠ يوجد الآن '+cur.length+' مصروف مسجّل في نفس الشهر. إذا كنت استوردته من جديد فستتكرر المصروفات.':'')))return;
+    queueMany('expenses',x.L.map(e=>{const d={...clean(e),updated:now};for(const k of ['col','deleted','deletedAt','deletedBy','deletedById','delBatch'])delete d[k];return {id:e.id,data:d}}));
+    logChange('import','files',{siteId:site.id,details:'استرجاع '+x.L.length+' مصروف من سلة المهملات بـ '+S1(x.L)});flash('استُرجع '+x.L.length+' مصروف.');render()}});
 function importCard(site){
   const I=S.imp;if(!I||I.siteId!==site.id)return '';
   const head=`<div class="card imp" id="impCard"><div class="rc-h"><div class="sec-h">استيراد حركات من Excel لهذا الموقع</div><button class="ghost" id="impClose">قفل</button></div>`;
