@@ -97,6 +97,8 @@ table.j-t td.date,table.j-t td.num{white-space:nowrap}table.j-t .j-notes{min-wid
  .crm-i.st-r{background:rgba(214,69,53,.12)}.crm-i.st-y{background:rgba(230,175,20,.14)}.crm-i.st-g{background:rgba(46,158,91,.12)}
  .crm-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.crm-g{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:11.5px;color:var(--muted)}.crm-g b{display:block;font-size:13.5px;color:var(--fg)}
  .crm-i.st-r .dif{color:#d64535}.crm-i.st-g .dif{color:#2e9e5b}.crm-i small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.crm-c{margin:-2px 0 6px}}
+#ocNp table{min-width:0;width:100%}
+@media (max-width:700px){#ocNp th,#ocNp td{padding:7px 5px;font-size:13px;white-space:normal}#ocNp td.n{white-space:nowrap}#ocNp th{font-size:11.5px}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"></script><script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"><\/script>')</script></head><body>
 <title>ADC حسابات المواقع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8736,7 +8738,7 @@ const itStype=name=>{const r=itRec(name);if(r&&r.type)return r.type==='srv'&&r.s
 /* محتاج مورد: نوعه توريدات، أو اسمه فيه «توريد» (زي القاعدة القديمة والسيرفر) */
 const itNeedSup=name=>!!name&&(itType(name)==='sup'||/توريد/.test(String(name)));
 /* الاسم (مقاول/مورد) اختياري: خدمات ومصاريف ومش اسمه «توريد» */
-const itNameOpt=(name,site)=>!!name&&((itType(name)==='srv'&&!/توريد/.test(String(name)))||(typeof ocIsCo==='function'&&ocIsCo(site===undefined?S.sel:site,name)));
+const itNameOpt=(name,site)=>!!name&&((itType(name)==='srv'&&!/توريد/.test(String(name)))||(typeof ocIsCo==='function'&&(ocIsCo(site===undefined?S.sel:site,name)||(ocNpSet(site===undefined?S.sel:site).has(regNormK(name))&&!itNeedSup(name)))));
 /* اقتراح النوع لبند مالوش نوع: من الحركات الأول (فواتير المخزن، المستخلصات) وبعدين الاسم */
 function itGuess(name){
   const n=regNormK(name);if(!n)return {t:'',why:''};
@@ -9880,7 +9882,14 @@ const OC_FIXED_CO=['مرتبات وما في حكمها'];
 function ocCoList(siteId){const s=S.sites.find(x=>x.id===siteId);const L=s&&Array.isArray(s.coItems)?s.coItems:[];return [...OC_FIXED_CO,...L.filter(x=>!OC_FIXED_CO.some(f=>regNormK(f)===regNormK(x)))]}
 function ocIsCo(siteId,item){if(!siteId||!item)return false;const k=regNormK(item);return ocCoList(siteId).some(x=>regNormK(x)===k)&&!(typeof itNeedSup==='function'&&itNeedSup(item))}
 const ocCoSet=siteId=>new Set(ocCoList(siteId).map(regNormK));
-function ocSetCo(siteId,list){const s=S.sites.find(x=>x.id===siteId);if(!s)return;const L=[...new Map(list.filter(Boolean).map(x=>[regNormK(x),String(x).trim()])).values()];queue('sites',s.id,{...clean(s),coItems:L,updated:Date.now(),editedById:S.uid||''})}
+/* 25/12 النثريات: بنود لكل موقع (npItems) محمّلة على فرق المصنعيات — لا تدخل مستخلص المالك، وليست على حساب الشركة */
+function ocNpList(siteId){const s=S.sites.find(x=>x.id===siteId),c=ocCoSet(siteId);return (s&&Array.isArray(s.npItems)?s.npItems:[]).filter(x=>x&&!c.has(regNormK(x)))}
+const ocNpSet=siteId=>new Set(ocNpList(siteId).map(regNormK));
+const ocExSet=siteId=>new Set([...ocCoSet(siteId),...ocNpSet(siteId)]);
+const ocUqN=L=>[...new Map(L.filter(Boolean).map(x=>[regNormK(x),String(x).trim()])).values()];
+/* نقل بنود إلى النثريات (وتُزال من «على حساب الشركة») — الحركات نفسها لا تتغير */
+function ocSetNp(siteId,list){const s=S.sites.find(x=>x.id===siteId);if(!s)return;const L=ocUqN(list),k=new Set(L.map(regNormK));queue('sites',s.id,{...clean(s),npItems:L,coItems:(Array.isArray(s.coItems)?s.coItems:[]).filter(x=>!k.has(regNormK(x))),updated:Date.now(),editedById:S.uid||''})}
+function ocSetCo(siteId,list){const s=S.sites.find(x=>x.id===siteId);if(!s)return;const L=[...new Map(list.filter(Boolean).map(x=>[regNormK(x),String(x).trim()])).values()];queue('sites',s.id,{...clean(s),coItems:L,...(Array.isArray(s.npItems)?{npItems:s.npItems.filter(x=>!L.some(y=>regNormK(y)===regNormK(x)))}:{}),updated:Date.now(),editedById:S.uid||''})}
 /* ---------- التحميل والحفظ ---------- */
 function ocLoad(){if(OC._ld)return OC._ld;OC._ld=(async()=>{
   if(!OC.loaded){const c=appLs(LS_OC);if(c&&Array.isArray(c.rows))OC.rows=c.rows}
@@ -9946,7 +9955,7 @@ const ocPrDesc=l=>{const d=String(l.desc||'');
 function ocInvDesc(it,no,date,inv,sup){return (it&&no?'فاتورة '+it+' رقم ('+no+')':'فاتورة'+(inv?' رقم '+inv:''))+' بتاريخ ('+ocDmy(date)+')'+(sup?' — '+sup:'')}
 function ocMoves(site,P,T){if(!site||!P)return ocMoves0(site,P,T);const k='ocm|'+site.id+'|'+(P.id||'')+'|'+((T&&T.id)||'');const L=rMemo(k,()=>ocMoves0(site,P,T));return L.slice()}
 function ocMoves0(site,P,T){
-  const sid=site.id,pf=igPfOfSite(site.id),co=ocCoSet(sid),out=[],secs=(P&&P.data.secs)||[];
+  const sid=site.id,pf=igPfOfSite(site.id),co=ocExSet(sid),out=[],secs=(P&&P.data.secs)||[];
   const secOf=g=>g?secs.find(s=>s.g&&regNormK(s.g)===regNormK(g))||null:null;
   const use=(s,part,src)=>ocSrc(T,s,part)===src;
   if(typeof SO!=='undefined'&&SO.d){
@@ -10053,7 +10062,7 @@ async function ocNewCert(site){
   ocRefresh(row,site,P,T);return await ocPut(row)?row:null}
 /* ---------- الصفحة ---------- */
 function ocTabs(site){const R=site?ocReview(site):null,P=site?ocProj(site.id):null,bq=P&&ocIsBoq(ocTplOf(P));
-  const T=[['certs','المستخلصات'],...(bq?[]:[['rev','المراجعة قبل المستخلص'+(R&&R.n&&!R.needStart?' <b class="neg">'+R.n+'</b>':'')]]),...(bq?[]:[['tree','البنود']]),['proj','ملف المشروع'],...(bq?[]:[['co','مصاريف الشركة']]),...(OC.tab==='tpl'?[['tpl','نماذج المستخلصات']]:[])];
+  const T=[['certs','المستخلصات'],...(bq?[]:[['rev','المراجعة قبل المستخلص'+(R&&R.n&&!R.needStart?' <b class="neg">'+R.n+'</b>':'')]]),...(bq?[]:[['tree','البنود']]),['proj','ملف المشروع'],...(bq?[]:[['co','مصاريف الشركة والنثريات']]),...(OC.tab==='tpl'?[['tpl','نماذج المستخلصات']]:[])];
   if(bq&&(OC.tab==='rev'||OC.tab==='co'))OC.tab='certs';
   return `<div class="seg lists-tabs" role="tablist">${T.map(([k,t])=>`<button role="tab" data-oc="tab" data-v="${k}" aria-selected="${OC.tab===k}">${t}</button>`).join('')}</div>`}
 function ocRender(){
@@ -10204,8 +10213,8 @@ const ttDoneMsg=(t,r)=>t+(r.ln&&r.ln.n?' نُقل '+ttN(r.ln.n,'سطر','سطر�
 function ttRows(site){const P=ocProj(site.id),pf=igPfOfSite(site.id),G=igGroups(pf),m=new Map(),add=n=>{n=String(n||'').trim();const k=regNormK(n);if(!n||n===PAY_ITEM||n===REV_ITEM)return null;let x=m.get(k);if(!x)m.set(k,x={k,n,c:0,v:0});return x};
   for(const v of ocAllMv(site)){const x=add(v.item);if(x){x.c++;x.v=r2(x.v+v.val)}}
   for(const n of (P&&P.data.treeItems)||[])add(n);
-  const co=ocCoSet(site.id);
-  for(const x of m.values()){x.t=itType(x.n)||'';x.g=igOf(x.n,pf);const D=G.filter(g=>(g.items||[]).some(y=>regNormK(y)===x.k));x.dup=D.length>1?D:null;x.co=co.has(x.k)}
+  const co=ocCoSet(site.id),np=ocNpSet(site.id);
+  for(const x of m.values()){x.t=itType(x.n)||'';x.g=igOf(x.n,pf);const D=G.filter(g=>(g.items||[]).some(y=>regNormK(y)===x.k));x.dup=D.length>1?D:null;x.np=np.has(x.k);x.co=co.has(x.k)||x.np}
   return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n,'ar'))}
 const ttGs=site=>{const secs=((ocProj(site.id)||{data:{}}).data.secs)||[],a=secs.filter(x=>x.g).map(x=>x.g),b=igNames(igPfOfSite(site.id)).filter(g=>!a.some(y=>regNormK(y)===regNormK(g)));return {a,b}};
 function ttGOpts(site,cur,none){const {a,b}=ttGs(site),o=g=>`<option value="${esc(g)}" ${cur!=null&&regNormK(cur)===regNormK(g)?'selected':''}>${esc(g)}</option>`;return `<option value="">${none||'— من دون بند عام —'}</option>${a.map(o).join('')}${b.length?`<optgroup label="ليست أقسامًا في المستخلص بعد">${b.map(o).join('')}</optgroup>`:''}`}
@@ -10215,7 +10224,7 @@ function ttBody(site){const T=ttSt(site),R=ttRows(site),C=ttChanges(site,R),ck=n
   const L=R.filter(x=>(T.f==='all'||(T.f==='nog'&&!x.g&&!x.co)||(T.f==='not'&&!x.t)||(T.f==='chg'&&ck.has(x.k))||(T.f==='dup'&&x.dup)||(T.f!=='all'&&ck.has(x.k)))&&(!q||srNorm(x.n).includes(q)||srNorm(x.g).includes(q)));
   const pill=(k,t,n)=>`<button type="button" class="tt-pill" data-tt="f" data-v="${k}" aria-pressed="${T.f===k}">${t} (${n})</button>`;
   const row=x=>{const e=T.ed[x.k]||{},t=e.t??x.t,g=e.g??x.g,ch=ck.has(x.k),mv=T.open===x.k?ocAllMv(site).filter(m=>regNormK(m.item)===x.k):null;
-    return `<tr class="${ch?'tt-ch':!x.g&&!x.co?'tt-no':''}" data-ttrow="${esc(x.n)}"><td class="tl tt-n"><b>${esc(x.n)}</b> ${can?`<button type="button" class="linkish" data-tt="act" data-k="ren" data-at="row:${esc(x.k)}" data-n="${esc(x.n)}" aria-label="تغيير اسم ${esc(x.n)}">تغيير الاسم</button>`:''}${x.co?'<div class="note">على حساب الشركة، ولا يدخل المستخلص</div>':''}${x.dup?`<div class="tdup-m">⚠ مسجّل تحت ${x.dup.length} بنود عامة: ${x.dup.map(g=>esc(g.name)).join('، ')}<br><select data-tdup="${esc(x.n)}" aria-label="إصلاح تكرار ${esc(x.n)}"><option value="">إصلاح: أبقه تحت ▾</option>${x.dup.map(g=>`<option value="${esc(g.name)}">${esc(g.name)}</option>`).join('')}</select></div>`:''}</td>
+    return `<tr class="${ch?'tt-ch':!x.g&&!x.co?'tt-no':''}" data-ttrow="${esc(x.n)}"><td class="tl tt-n"><b>${esc(x.n)}</b> ${can?`<button type="button" class="linkish" data-tt="act" data-k="ren" data-at="row:${esc(x.k)}" data-n="${esc(x.n)}" aria-label="تغيير اسم ${esc(x.n)}">تغيير الاسم</button>`:''}${x.co?`<div class="note">${x.np?'نثريات':'على حساب الشركة'}، ولا يدخل المستخلص</div>`:''}${x.dup?`<div class="tdup-m">⚠ مسجّل تحت ${x.dup.length} بنود عامة: ${x.dup.map(g=>esc(g.name)).join('، ')}<br><select data-tdup="${esc(x.n)}" aria-label="إصلاح تكرار ${esc(x.n)}"><option value="">إصلاح: أبقه تحت ▾</option>${x.dup.map(g=>`<option value="${esc(g.name)}">${esc(g.name)}</option>`).join('')}</select></div>`:''}</td>
      <td data-l="النوع"><select data-tts="t" data-n="${esc(x.n)}" aria-label="نوع ${esc(x.n)}">${t?'':'<option value="">— اختر —</option>'}${OC_PARTS.map(([p,l])=>`<option value="${p}" ${t===p?'selected':''}>${l}</option>`).join('')}</select></td>
      <td data-l="البند العام"><select data-tts="g" data-n="${esc(x.n)}" aria-label="البند العام لـ ${esc(x.n)}" ${lock?'disabled':''}>${ttGOpts(site,g)}</select></td>
      <td class="n" data-l="الحركات">${x.c?`<button type="button" class="linkish" data-tt="open" data-v="${esc(x.k)}" aria-expanded="${!!mv}">${x.c}</button>`:'0'}</td><td class="n b" data-l="القيمة">${fmt(x.v)}</td></tr>${ocActAt(site,'row:'+x.k,5)}${mv?`<tr class="tt-x"><td colspan="5">${mv.slice(0,40).map(m=>ocFindCard(site,m,'tb')).join('')}${mv.length>40?`<p class="note">يظهر أحدث 40 من ${mv.length}. للوصول إلى غيرها استخدم البحث داخل المستخلص.</p>`:''}</td></tr>`:''}`};
@@ -10236,7 +10245,7 @@ const ocItDl=site=>`<datalist id="ocItDl">${(typeof siteItems==='function'?siteI
 
 /* ---------- B) «⋯» والبحث داخل المستخلص ---------- */
 function ocFindSt(site,m,W,ST){const w=W.get(m.key);if(w){const l=w[w.length-1],a=w.find(x=>x.ap);return a&&l.ap?['ok','في المستخلص رقم '+l.no+' (معتمد)']:a?['ok','في المستخلص رقم '+a.no+' (معتمد) والمسودة رقم '+l.no]:['ok','في المسودة رقم '+l.no]}
-  if(m.hold)return ['wt','محجوز «تحت المراجعة»'];if(!m.item)return ['bad','من دون بند'];if(ocCoSet(site.id).has(regNormK(m.item)))return ['wt','على حساب الشركة'];
+  if(m.hold)return ['wt','محجوز «تحت المراجعة»'];if(!m.item)return ['bad','من دون بند'];if(ocCoSet(site.id).has(regNormK(m.item)))return ['wt','على حساب الشركة'];if(ocNpSet(site.id).has(regNormK(m.item)))return ['wt','نثريات (خارج المستخلص)'];
   const x=ST.get(m.key);if(!x)return ['bad','لا تدخل المستخلص'];if(x.skip)return ['bad','لا تدخل المستخلص: '+x.why];
   return {new:['wt','لم تدخل أي مستخلص'],nosec:['bad',m.g?'بندها العام ليس قسمًا في المستخلص':'بندها من دون بند عام'],bad:['bad',x.why||'تحتاج إلى مراجعة'],notype:['bad','بندها من دون نوع'],old:['wt','من مستخلصات سابقة'],out:['wt','مستبعدة من المستخلص']}[x.st]||['wt',x.st]}
 function ocFindIdx(site){return rMemo('fidx|'+site.id,()=>{const P=ocProj(site.id),T=ocTplOf(P),inK=ocInKeys(site.id),m=new Map();for(const x of ocSkipped(site,P,T))m.set(x.key,{skip:1,why:x.why});for(const x of ocMoves(site,P,T))m.set(x.key,{st:ocStatus(x,P,inK),why:x.why,s:x.s});return m})}
@@ -10271,7 +10280,7 @@ function ocMvChk(site,m,to){const L=(typeof siteItems==='function'?siteItems(sit
   return {to:t}}
 function ocMvImpact(site,m,to){const pf=igPfOfSite(site.id),g=igOf(to,pf),t=itType(to)||'',secs=((ocProj(site.id)||{data:{}}).data.secs)||[],s=g&&secs.find(x=>x.g&&regNormK(x.g)===regNormK(g)),T=ocTplOf(ocProj(site.id)),part=m.kind==='inv'?'sup':t,src=part?ocSrc(T,s||null,part):'',I=[];
   I.push('تنتقل من «'+(m.item||'—')+'» إلى «'+to+'» ← '+(g||'من دون بند عام')+(part?' ('+ttPl(part)+')':'')+'. قيمتها لا تتغير.');
-  if(ocCoSet(site.id).has(regNormK(to)))I.push('⚠ «'+to+'» على حساب الشركة، فلن تدخل المستخلص.');
+  if(ocCoSet(site.id).has(regNormK(to)))I.push('⚠ «'+to+'» على حساب الشركة، فلن تدخل المستخلص.');else if(ocNpSet(site.id).has(regNormK(to)))I.push('⚠ «'+to+'» من النثريات، فلن تدخل المستخلص.');
   else if(!g)I.push('⚠ «'+to+'» من دون بند عام، فلن تظهر الحركة في المستخلص حتى تحدده.');else if(!s)I.push('⚠ «'+g+'» ليس قسمًا في ملف المشروع. أضفه من «ملف المشروع».');
   else if(part&&src!==(m.kind==='inv'?'inv':'exp'))I.push('⚠ «'+ttPl(part)+'» في هذا القسم تؤخذ من «'+(OC_SRC[src]||src)+'»، فلن تدخل الحركة تلقائيًا.');
   if(m.kind==='inv'&&t&&t!=='sup')I.push('⚠ «'+to+'» ليس بند توريدات. تأكد أنه البند الصحيح لفاتورة.');if(m.kind==='exp'&&!t)I.push('⚠ «'+to+'» من دون نوع، فلن تدخل الحركة حتى تحدده.');
@@ -10301,6 +10310,7 @@ async function ocRenGo(old,to){const c=ocRenChk(old,to);if(c.err||!c.to)return c
   const e=await cdMerge('item',old,c.to);if(e)return e.replace('تعذّر الدمج','تعذّر تغيير الاسم').replace('الدمج يتطلب','تغيير الاسم يتطلب');try{await cdReloadAll()}catch(x){}
   const k=regNormK(old),sw=L=>[...new Map(L.map(n=>regNormK(n)===k?c.to:n).map(n=>[regNormK(n),n])).values()];
   for(const s of S.sites)if(Array.isArray(s.coItems)&&s.coItems.some(n=>regNormK(n)===k)&&canEditRec(s))ocSetCo(s.id,sw(s.coItems));
+  for(const s of S.sites)if(Array.isArray(s.npItems)&&s.npItems.some(n=>regNormK(n)===k)&&canEditRec(s))ocSetNp(s.id,sw(s.npItems));
   for(const P of OC.rows.filter(r=>r.kind==='proj'&&(r.data.treeItems||[]).some(n=>regNormK(n)===k))){const d=ocClone(P.data);d.treeItems=sw(d.treeItems);await ocPut({...P,data:d})}
   return ''}
 const ttPaint=site=>{const b=document.getElementById('ttBody');if(b){b.innerHTML=ttBody(site);return true}return false};
@@ -10388,22 +10398,27 @@ function ocRowsEditHTML(site,d,T){const R=d.rows||[],fixed=k=>['works','net','pr
 const ocProjects=()=>OC.rows.filter(r=>r.kind==='proj');
 /* ---------- مصاريف الشركة ---------- */
 function ocCoTab(site){
-  const co=ocCoList(site.id),coS=ocCoSet(site.id),E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv);
-  const names=[...new Set([...(typeof regNames==='function'?regNames('items').map(x=>x.name):[]),...E.map(e=>e.item).filter(Boolean)])].filter(n=>!coS.has(regNormK(n))&&n!==PAY_ITEM&&n!==REV_ITEM&&!itNeedSup(n)).sort((a,b)=>a.localeCompare(b,'ar'));
+  const co=ocCoList(site.id),coS=ocCoSet(site.id),np=ocNpList(site.id),npS=ocNpSet(site.id),fx=n=>OC_FIXED_CO.some(f=>regNormK(f)===regNormK(n)),E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv);
+  const names=[...new Set([...(typeof regNames==='function'?regNames('items').map(x=>x.name):[]),...E.map(e=>e.item).filter(Boolean)])].filter(n=>!coS.has(regNormK(n))&&!npS.has(regNormK(n))&&n!==PAY_ITEM&&n!==REV_ITEM&&!itNeedSup(n)).sort((a,b)=>a.localeCompare(b,'ar'));
   const coE=E.filter(e=>e.item&&coS.has(regNormK(e.item))),by=new Map();for(const e of coE){const x=by.get(e.item)||{n:0,v:0};x.n++;x.v=r2(x.v+amt(e));by.set(e.item,x)}
   const cons=[...new Set([...E.map(e=>e.contractor).filter(Boolean),...(OC.coCon&&(S.cons||[]).some(r=>!r.hidden&&r.name&&regNormK(r.name)===regNormK(OC.coCon))?[OC.coCon]:[])])].sort((a,b)=>a.localeCompare(b,'ar'));
   if(!OC.coCon||!cons.includes(OC.coCon))OC.coCon=cons.find(n=>/^\s*adc\b/i.test(n))||'';
   const fake=OC.coCon?E.filter(e=>e.contractor===OC.coCon):[],fb=new Map();for(const e of fake){const x=fb.get(e.item||'')||{n:0,v:0};x.n++;x.v=r2(x.v+amt(e));fb.set(e.item||'',x)}
   const leftAll=OC.coCon?S.exp.filter(e=>!e.deleted&&e.contractor===OC.coCon).length:0,reg=OC.coCon?(S.cons||[]).filter(r=>!r.hidden&&r.name&&regNormK(r.name)===regNormK(OC.coCon)&&canEditRec(r)):[];
-  return `<div class="card"><div class="sec-h">بنود على حساب الشركة في «${esc(site.name)}»</div>
+  const npm=new Map(np.map(n=>[regNormK(n),{n,c:0,v:0}]));for(const m of np.length?ocAllMv(site):[]){const x=m.item&&npm.get(regNormK(m.item));if(x){x.c++;x.v=r2(x.v+m.val)}}
+  const npCard=`<div class="card" id="ocNpSet"><div class="sec-h">بنود النثريات في «${esc(site.name)}»</div>
+   <p class="note">مصروفات محمّلة على فرق المصنعيات بين المالك والمقاولين (مثل الأمن الصناعي). تبقى في رصيد الموقع ومصروفاته، ولا تدخل مستخلص المالك، وتظهر في «مراجعة النثريات» داخل المستخلص. الاختيار لهذا الموقع فقط، ويسري على كل حركات البند المسجّلة والجديدة.</p>
+   ${np.length?`<div class="tbl-wrap"><table><thead><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th><th></th></tr></thead><tbody>${[...npm.values()].map(x=>`<tr><td class="tl">${esc(x.n)}</td><td class="n">${x.c}</td><td class="n">${fmt(x.v)}</td><td><button type="button" class="linkish" data-oc="npdel" data-v="${esc(x.n)}">إزالة من النثريات</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">لا توجد بنود بعد.</p>'}
+   <div class="row" style="gap:8px;margin-top:8px"><select id="ocNpAdd" aria-label="بند نثريات"><option value="">— اختر بندًا —</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><button type="button" class="ghost" data-oc="npadd">+ إلى النثريات</button></div></div>`;
+  return npCard+`<div class="card"><div class="sec-h">بنود على حساب الشركة في «${esc(site.name)}»</div>
    <p class="note">حركات هذه البنود في هذا الموقع تبقى في رصيده ومصروفاته (الفلوس خرجت فعلًا)، ولا تنزل في مستخلص المالك ولا في المراجعة. نفس البند ممكن يكون على المالك في موقع آخر. الاسم في المصروف اختياري.</p>
-   <div class="row" style="gap:6px;flex-wrap:wrap">${co.map(n=>`<span class="chip">${esc(n)} <button type="button" class="linkish" data-oc="codel" data-v="${esc(n)}" aria-label="إزالة ${esc(n)}">✕</button></span>`).join('')||'<span class="note">لا توجد بنود بعد.</span>'}</div>
+   <div class="row" style="gap:6px;flex-wrap:wrap">${co.map(n=>`<span class="chip">${esc(n)} ${fx(n)?'':`<button type="button" class="linkish" data-oc="conp" data-v="${esc(n)}">⇄ إلى النثريات</button> `}<button type="button" class="linkish" data-oc="codel" data-v="${esc(n)}" aria-label="إزالة ${esc(n)}">✕</button></span>`).join('')||'<span class="note">لا توجد بنود بعد.</span>'}</div>
    <div class="row" style="gap:8px;margin-top:8px"><select id="ocCoAdd" aria-label="بند"><option value="">— اختر بندًا —</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select><button type="button" class="ghost" data-oc="coadd">+ على حساب الشركة</button></div>
    ${by.size?`<h4>مصاريف على حساب الشركة في الموقع</h4><div class="tbl-wrap"><table><thead><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th></tr></thead><tbody>${[...by].map(([n,x])=>`<tr><td class="tl">${esc(n)}</td><td class="n">${x.n}</td><td class="n">${fmt(x.v)}</td></tr>`).join('')}</tbody><tfoot><tr><td>الإجمالي</td><td class="n">${coE.length}</td><td class="n">${fmt(r2(coE.reduce((a,e)=>a+amt(e),0)))}</td></tr></tfoot></table></div><button type="button" class="ghost" data-oc="coprint">طباعة / PDF</button>`:''}</div>
    <div class="card"><div class="sec-h">تحويل الحركات المسجّلة على اسم وهمي (مثل «ADC»)</div>
    <div class="row" style="gap:8px;align-items:center"><label for="ocCoCon">الاسم المسجّل عليه مصاريف الشركة</label><select id="ocCoCon"><option value="">— اختر —</option>${cons.map(n=>`<option ${n===OC.coCon?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
    ${OC.coCon?(fake.length?`<div class="tbl-wrap"><table><thead><tr><th></th><th>البند</th><th>حركات على «${esc(OC.coCon)}»</th><th>القيمة</th><th>الإجراء</th></tr></thead><tbody>${[...fb].map(([n,x])=>{const sup=!n||itNeedSup(n);return `<tr><td>${sup?'':`<input type="checkbox" data-occo="${esc(n)}" checked aria-label="${esc(n)}">`}</td><td class="tl">${esc(n||'من دون بند')}</td><td class="n">${x.n}</td><td class="n">${fmt(x.v)}</td><td class="tl">${sup?'<span class="neg">⚠ بند توريدات — اختر المورد الحقيقي في كل مصروف</span>':'يُعلَّم البند «على حساب الشركة» في هذا الموقع ويُشال الاسم من الحركات'}</td></tr>`}).join('')}</tbody></table></div>
-     <button type="button" class="primary" data-oc="coconv">تحويل المحدد</button>`:`<p class="note">لا توجد حركات على «${esc(OC.coCon)}» في هذا الموقع.</p>${!leftAll&&reg.length?`<button type="button" class="ghost" data-oc="cohide">إخفاء «${esc(OC.coCon)}» من قائمة المقاولين والموردين</button>`:leftAll?`<p class="note">باقي ${leftAll} حركة على «${esc(OC.coCon)}» في مواقع أخرى — حوّلها من كل موقع، وبعدها يمكن إخفاؤه من القائمة.</p>`:''}`):''}</div>`}
+     <button type="button" class="primary" data-oc="coconv">تحويل المحدد إلى حساب الشركة</button> <button type="button" class="ghost" data-oc="npconv">تحويل المحدد إلى النثريات</button>`:`<p class="note">لا توجد حركات على «${esc(OC.coCon)}» في هذا الموقع.</p>${!leftAll&&reg.length?`<button type="button" class="ghost" data-oc="cohide">إخفاء «${esc(OC.coCon)}» من قائمة المقاولين والموردين</button>`:leftAll?`<p class="note">باقي ${leftAll} حركة على «${esc(OC.coCon)}» في مواقع أخرى — حوّلها من كل موقع، وبعدها يمكن إخفاؤه من القائمة.</p>`:''}`):''}</div>`}
 /* ---------- المراجعة قبل المستخلص ---------- */
 const OC_ST={in:['داخلة','ok'],old:['في مستخلص سابق','ok'],out:['مستبعدة','no'],bad:['ناقصة','no'],nosec:['قسمها غير موجود','wait'],new:['لم تُراجع','wait'],notype:['من غير نوع','wait']};
 function ocRevTab(site){
@@ -10457,7 +10472,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ocdr]');
 function ocCeOf(c){if(!OC.ce||OC.ce.id!==c.id){OC.ce=ocClone(c);OC.ceBase=+(c.data.ver||0);OC.dirty=false}return OC.ce}
 /* ===== 23/12 الدفعة ب: مطابقة مستخلص المالك (نسبة إشراف) بالمصروف الفعلي ===== */
 /* (9) الحركات اللي مش داخلة بسبب «مصدر الجزء» — كانت بتختفي من غير أثر */
-function ocSkipped(site,P,T){const sid=site.id,pf=igPfOfSite(sid),co=ocCoSet(sid),secs=(P&&P.data.secs)||[],out=[];
+function ocSkipped(site,P,T){const sid=site.id,pf=igPfOfSite(sid),co=ocExSet(sid),secs=(P&&P.data.secs)||[],out=[];
   const secOf=g=>g?secs.find(s=>s.g&&regNormK(s.g)===regNormK(g))||null:null,pl=p=>(OC_PARTS.find(x=>x[0]===p)||[])[1]||p;
   if(typeof SO!=='undefined'&&SO.d){for(const x of accInvs({ids:new Set([sid])})){const it=x.sitem||'';if(it&&co.has(regNormK(it)))continue;const g=it?igOf(it,pf):'',s=secOf(g),src=ocSrc(T,s,'sup');if(src==='inv')continue;
     out.push({key:'i:'+x.k,kind:'inv',date:x.date,item:it,who:x.sup,val:x.bad||x.pend?0:r2(x.due),g,s:s?s.id:'',part:'sup',src,desc:ocInvDesc(it,0,x.date,x.inv,x.sup),why:'فاتورة مخزن، و«التوريدات» في هذا القسم تؤخذ من «'+(OC_SRC[src]||src)+'»'})}}
@@ -10483,13 +10498,13 @@ function ocRecon(site,P,T,c,K,R){const to=c.data.date||cairoToday(),pf=igPfOfSit
   for(const x of K.secs){if(x.s.id==='__none')continue;out.set(x.s.id,{s:x.s,i:x.i,inC:x.tot,prevC:x.prev,curC:x.cur,labC:r2(x.ls.filter(l=>(l.part||'lab')==='lab').reduce((a,l)=>a+ocV(l),0)),reg:0,open:0,openN:0,badN:0,chg:0,skip:0,skipN:0,mvSS:0,cons:[],labCon:0,aft:0,aftN:0});const o=out.get(x.s.id);for(const l of x.ls)if(l.src&&(dt.get(l.src)||'')>to){const v=ocV(l);o.aft=r2(o.aft+v);o.aftN++;if((l.part||'lab')==='lab')o.labC=r2(o.labC-v)}}
   for(const m of M){const o=out.get(m.s);if(!o||m.notype||m.st==='out')continue;const v=m.bad?0:m.val;o.reg=r2(o.reg+v);if(m.part!=='lab')o.mvSS=r2(o.mvSS+v);if(m.st==='new'){o.open=r2(o.open+v);o.openN++}if(m.st==='bad')o.badN++;if(chgK.has(m.key))o.chg++}
   for(const m of SK){const o=out.get(m.s);if(!o)continue;o.reg=r2(o.reg+m.val);if(m.part!=='lab')o.mvSS=r2(o.mvSS+m.val);if(ocSkipShow(m)){o.skipN++;o.skip=r2(o.skip+m.val)}}
-  const ctOk=typeof CT!=='undefined'&&!!CT.loaded,noItem=[],last=new Map();
+  const ctOk=typeof CT!=='undefined'&&!!CT.loaded,noItem=[],noSec=[],np=ocNpSet(site.id),last=new Map();
   if(ctOk)for(const r of (CT.rows||[])){if(r.site_id!==site.id||r.status!=='approved'||(((r.data||{}).date)||'')>to)continue;const k=ctKey(r),p=last.get(k);if(!p||(+r.no||0)>(+p.no||0))last.set(k,r)}
   const add=(sid,con,f,v)=>{const o=out.get(sid);if(!o)return;let z=o.cons.find(q=>q.con===con);if(!z){z={con,cert:0,paid:0,certs:[]};o.cons.push(z)}z[f]=r2(z[f]+v);return z};
-  for(const r of last.values()){const it=ctItem(r);if(!it){noItem.push(r);continue}const s=secOfG(igOf(it,pf));if(!s)continue;let w=0;try{w=ctCalc(r).works}catch(e){}const z=add(s.id,r.contractor,'cert',w);if(z)z.certs.push(it+' رقم '+r.no)}
-  for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv||!e.contractor||!e.item||e.item===PAY_ITEM||e.item===REV_ITEM||(e.date||'')>to||itType(e.item)!=='lab')continue;const s=secOfG(igOf(e.item,pf));if(s)add(s.id,e.contractor,'paid',amt(e))}
+  for(const r of last.values()){const it=ctItem(r);if(!it){noItem.push(r);continue}const s=secOfG(igOf(it,pf));if(!s){noSec.push(r);continue}let w=0;try{w=ctCalc(r).works}catch(e){}const z=add(s.id,r.contractor,'cert',w);if(z)z.certs.push(it+' رقم '+r.no)}
+  for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv||!e.contractor||!e.item||e.item===PAY_ITEM||e.item===REV_ITEM||(e.date||'')>to||itType(e.item)!=='lab'||np.has(regNormK(e.item)))continue;const s=secOfG(igOf(e.item,pf));if(s)add(s.id,e.contractor,'paid',amt(e))}
   for(const o of out.values()){for(const z of o.cons)z.use=Math.max(z.cert,z.paid);o.cons.sort((a,b)=>b.use-a.use);o.labCon=r2(o.cons.reduce((a,z)=>a+z.use,0));o.act=r2(o.mvSS+o.labCon);o.diff=r2(o.inC-o.aft-o.act)}
-  return {to,rows:[...out.values()],noItem,ctOk,M,SK}}
+  return {to,rows:[...out.values()],noItem,noSec,ctOk,M,SK}}
 function ocLabDetail(o){if(!o.cons.length)return '<p class="note no-print">لا يوجد مقاولون على هذا البند العام (مستخلصات معتمدة أو مصروفات مصنعيات) حتى تاريخ المستخلص.</p>';
   return `<div class="tbl-wrap no-print oc-labd"><table><thead><tr><th>المقاول</th><th>مستخلصه المعتمد</th><th>المصروف له</th><th>المحسوب (الأكبر)</th></tr></thead><tbody>${o.cons.map(z=>`<tr><td class="tl">${esc(z.con)}${z.certs.length?'<br><small class="note">'+esc(z.certs.join('، '))+'</small>':''}</td><td class="n">${z.cert?fmt(z.cert):'—'}</td><td class="n">${z.paid?fmt(z.paid):'—'}</td><td class="n b">${fmt(z.use)} <small class="note">(${z.cert>=z.paid?'المستخلص':'المصروف'})</small></td></tr>`).join('')}</tbody>
   <tfoot><tr><td colspan="3">عند المقاولين</td><td class="n b">${fmt(o.labCon)}</td></tr><tr><td colspan="3">المصنعيات في مستخلص المالك</td><td class="n b">${fmt(o.labC)}</td></tr><tr><td colspan="3">الفرق</td><td class="n b ${o.labC<o.labCon-0.5?'neg':''}">${fmt(r2(o.labC-o.labCon))}</td></tr></tfoot></table></div>`}
@@ -10504,27 +10519,52 @@ function ocRecCard(RC){const rows=RC.rows.filter(o=>o.inC||o.act||o.reg).sort((a
   <div class="tbl-wrap"><table><thead><tr><th>البند العام</th><th>في المستخلص</th><th>الفعلي حتى التاريخ</th><th>الفرق</th><th></th><th>سبب الفرق</th><th>المستخلص السابق</th><th>زيادة عن السابق</th></tr></thead><tbody>${rows.map(o=>`<tr><td class="tl"><button type="button" class="linkish oc-go" data-ocsec="${esc(o.s.id)}">${o.i} — ${esc(o.s.g||o.s.title||'')}</button></td><td class="n">${fmt(o.inC)}</td><td class="n">${fmt(o.act)}</td><td class="n b ${o.diff<-0.5?'neg':''}">${fmt(o.diff)}</td><td>${mark(o)}</td><td class="tl"><small>${esc(why(o))||'—'}</small></td><td class="n">${fmt(o.prevC)}</td><td class="n">${fmt(o.curC)}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td>الإجمالي</td><td class="n">${fmt(T1('inC'))}</td><td class="n">${fmt(T1('act'))}</td><td class="n b">${fmt(T1('diff'))}</td><td></td><td></td><td class="n">${fmt(T1('prevC'))}</td><td class="n">${fmt(T1('curC'))}</td></tr></tfoot></table></div>
   ${RC.noItem.length?`<p class="warn-box">⚠ ${RC.noItem.length===1?'مستخلص مقاول معتمد من غير «بند»':RC.noItem.length+' مستخلصات مقاولين معتمدة من غير «بند»'} — غير محسوبة على أي بند عام: ${RC.noItem.map(r=>esc(r.contractor+' رقم '+r.no)).join('، ')}.</p>`:''}${RC.ctOk?'':'<p class="note">جارٍ تحميل مستخلصات المقاولين…</p>'}`:''}</div>`}
+/* 25/12 مراجعة النثريات: المصنعيات عند المالك − مستخلصات المقاولين لكل بند عام، ثم يُخصم المصروف على النثريات (شاشة فقط) */
+function ocNpCalc(site,c,RC){const np=ocNpSet(site.id),inL=new Set((c.data.lines||[]).filter(l=>l.src).map(l=>l.src)),by=new Map(),
+  rows=RC.rows.filter(o=>o.labC||o.cons.length).map(o=>{const cert=r2(o.cons.reduce((a,z)=>a+z.cert,0)),ex=o.cons.filter(z=>z.paid-z.cert>0.5);return {id:o.s.id,i:o.i,g:o.s.g||o.s.title||'',own:o.labC,cert,d:r2(o.labC-cert),ex,exV:r2(ex.reduce((a,z)=>a+z.paid-z.cert,0))}}),
+  M=np.size?ocAllMv(site).filter(m=>m.item&&np.has(regNormK(m.item))&&(m.date||'')<=RC.to):[],inC=M.filter(m=>inL.has(m.key));
+  for(const n of ocNpList(site.id))by.set(regNormK(n),{n,c:0,v:0});
+  for(const m of M)if(!inL.has(m.key)){const x=by.get(regNormK(m.item));x.c++;x.v=r2(x.v+m.val)}
+  const S1=(L,k)=>r2(L.reduce((a,x)=>a+x[k],0)),items=[...by.values()].sort((a,b)=>b.v-a.v),own=S1(rows,'own'),cert=S1(rows,'cert'),d=r2(own-cert),v=S1(items,'v');
+  return {rows,items,own,cert,d,v,n:items.reduce((a,x)=>a+x.c,0),left:r2(d-v),inC,exV:S1(rows,'exV')}}
+const ocSgn=v=>`<span dir="ltr" class="${v<-0.004?'neg':'np-pos'}"${v>0.004?' style="color:var(--ok,#1b7f4b)"':''}>${v>0.004?'+':v<-0.004?'−':''}${fmt(Math.abs(v))}</span>`;
+function ocNpCard(site,c,RC){const N=ocNpCalc(site,c,RC);if(!N.rows.length&&!N.items.length)return '';const open=OC.npOpen!==false,appr=c.data.status==='approved',one=(L,f)=>L.map(f).join('، ');
+  return `<div class="card no-print" id="ocNp"><div class="row" style="justify-content:space-between;align-items:center"><div class="sec-h" style="margin:0">مراجعة النثريات <span class="note">— حتى ${esc(ocDmy(RC.to))} · الباقي <b>${ocSgn(N.left)}</b></span></div><button type="button" class="ghost" data-ocx="nptog">${open?'إخفاء':'عرض'}</button></div>
+  ${!open?'':`<p class="note">الفرق بين المصنعيات في مستخلص المالك ومستخلصات المقاولين المعتمدة لكل بند عام، ثم يُخصم منه المصروف على بنود النثريات. للمراجعة فقط، ولا يؤثر في المستخلص.</p>
+  ${RC.ctOk?'':'<p class="note">جارٍ تحميل مستخلصات المقاولين…</p>'}
+  ${N.rows.length?`<div class="tbl-wrap"><table><thead><tr><th>البند العام</th><th>المصنعيات عند المالك</th><th>مستخلصات المقاولين</th><th>الفرق</th></tr></thead><tbody>${N.rows.map(o=>`<tr><td class="tl"><button type="button" class="linkish oc-go" data-ocsec="${esc(o.id)}">${o.i} — ${esc(o.g)}</button>${o.ex.length?`<br><small class="neg">⚠ مصروف زيادة عن المستخلصات المعتمدة: ${fmt(o.exV)} (${esc(one(o.ex,z=>z.con))}) — غير محسوب هنا</small>`:''}</td><td class="n">${fmt(o.own)}</td><td class="n">${fmt(o.cert)}</td><td class="n b">${ocSgn(o.d)}</td></tr>`).join('')}</tbody><tfoot><tr><td>الإجمالي</td><td class="n">${fmt(N.own)}</td><td class="n">${fmt(N.cert)}</td><td class="n b">${ocSgn(N.d)}</td></tr></tfoot></table></div>`:''}
+  <h4>المصروف على النثريات</h4>${N.items.length?`<div class="tbl-wrap"><table><thead><tr><th>البند</th><th>عدد الحركات</th><th>الإجمالي</th></tr></thead><tbody>${N.items.map(x=>`<tr><td class="tl">${esc(x.n)}</td><td class="n">${x.c}</td><td class="n">${fmt(x.v)}</td></tr>`).join('')}</tbody><tfoot><tr><td>إجمالي النثريات</td><td class="n">${N.n}</td><td class="n">${fmt(N.v)}</td></tr></tfoot></table></div>`:'<p class="note">لم تُحدَّد بنود نثريات لهذا الموقع بعد.</p>'}
+  <div class="tbl-wrap" style="margin-top:8px"><table><tbody><tr><td class="tl">فرق المصنعيات</td><td class="n">${ocSgn(N.d)}</td></tr><tr><td class="tl">يُخصم: إجمالي النثريات</td><td class="n">${ocSgn(-N.v)}</td></tr><tr class="tot"><td class="tl"><b>الباقي بعد النثريات</b></td><td class="n b" id="ocNpLeft">${ocSgn(N.left)}</td></tr></tbody></table></div>
+  ${N.inC.length?`<p class="warn-box">⚠ ${ttMv(N.inC.length)} من النثريات (${fmt(r2(N.inC.reduce((a,m)=>a+m.val,0)))}) داخلة سطورًا في هذا المستخلص، فلم تُحسب هنا.${appr?'':' <button type="button" class="linkish" data-ocx="npdel">احذف سطورها من المسودة</button>'}</p>`:''}
+  ${RC.noItem.length||RC.noSec.length?`<p class="warn-box">⚠ مستخلصات مقاولين معتمدة غير محسوبة، لأنها من غير «بند» أو بندها العام ليس قسمًا هنا: ${one([...RC.noItem,...RC.noSec],r=>esc(r.contractor+' رقم '+r.no))}.</p>`:''}
+  <button type="button" class="ghost" data-ocx="npset">تحديد بنود النثريات ↗</button>`}</div>`}
 /* (c22-4) مصروفات خارج البنود — مش داخلة في أي قسم من المستخلص */
-function ocOutCard(site,P,T,RC,R){const to=RC.to,coS=ocCoSet(site.id),A=typeof crAdm==='function'?new Set((crAdm(site.id).items||[]).map(regNormK)):new Set();
+function ocOutCard(site,P,T,RC,R){const to=RC.to,coS=ocCoSet(site.id),npS=ocNpSet(site.id),A=typeof crAdm==='function'?new Set((crAdm(site.id).items||[]).map(regNormK)):new Set();
   const E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv&&(e.date||'')<=to&&e.item&&e.item!==PAY_ITEM&&e.item!==REV_ITEM);
   const ex=e=>({date:e.date,desc:(e.notes||e.item)+(e.contractor?' — '+e.contractor:''),item:e.item,val:r2(amt(e))});
   const G=[['nog','من غير بند عام',RC.M.filter(m=>m.st==='nosec'&&!m.g).map(m=>({date:m.date,desc:m.desc,item:m.item,val:m.val})),'حدّد البند العام للبند من «تصنيف البنود» في ملخص الموقع'],
     ['nosec','بند عام ليس قسمًا في ملف المشروع',RC.M.filter(m=>m.st==='nosec'&&m.g).map(m=>({date:m.date,desc:m.desc,item:m.g,val:m.val})),'أضف القسم في «ملف المشروع» أو انقل البند إلى بند عام آخر'],
     ['notype','بنود من غير نوع',((R&&R.nt)||[]).filter(m=>(m.date||'')<=to).map(m=>({date:m.date,desc:m.desc,item:m.item,val:m.val})),'حدّد النوع من «المراجعة قبل المستخلص»'],
     ['co','على حساب الشركة (خارج المستخلص)',E.filter(e=>coS.has(regNormK(e.item))).map(ex),'مقصود — يبقى في حسابات الموقع ولا يُحمَّل على المالك'],
-    ['adm','مصاريف إدارية (خارج المستخلص)',E.filter(e=>A.has(regNormK(e.item))&&!coS.has(regNormK(e.item))).map(ex),'مقصود — من إعداد المصاريف الإدارية في مراجعة التكاليف'],
+    ['np','نثريات (خارج المستخلص)',E.filter(e=>npS.has(regNormK(e.item))).map(ex),'مقصود — تُخصم من فرق المصنعيات في «مراجعة النثريات»'],
+    ['adm','مصاريف إدارية (خارج المستخلص)',E.filter(e=>A.has(regNormK(e.item))&&!coS.has(regNormK(e.item))&&!npS.has(regNormK(e.item))).map(ex),'مقصود — من إعداد المصاريف الإدارية في مراجعة التكاليف'],
     ['skip','غير داخلة بسبب «مصدر الجزء»',RC.SK.filter(ocSkipShow).map(m=>({date:m.date,desc:m.desc,item:m.item,val:m.val,why:m.why})),'غيّر مصدر الجزء في «ملف المشروع» إذا وجب إدخالها']].filter(g=>g[2].length);
-  if(!G.length)return '';const tot=r2(G.filter(g=>g[0]!=='co'&&g[0]!=='adm').reduce((a,g)=>a+g[2].reduce((b,m)=>b+m.val,0),0));
+  if(!G.length)return '';const tot=r2(G.filter(g=>g[0]!=='co'&&g[0]!=='adm'&&g[0]!=='np').reduce((a,g)=>a+g[2].reduce((b,m)=>b+m.val,0),0));
   return `<div class="card no-print" id="ocOut"><div class="sec-h">مصروفات خارج البنود <span class="note">— حتى ${esc(ocDmy(to))}${tot?' · تحتاج إلى مراجعة: <b class="neg">'+fmt(tot)+'</b>':''}</span></div><div class="tbl-wrap"><table><tbody>${G.map(([k,t,L,hint])=>{const v=r2(L.reduce((a,m)=>a+m.val,0)),op=OC.outOpen===k;return `<tr><td class="tl"><b>${esc(t)}</b><br><small class="note">${esc(hint)}</small></td><td class="n">${L.length} حركة</td><td class="n b">${fmt(v)}</td><td><button type="button" class="ghost" data-ocx="outtog" data-k="${k}">${op?'إخفاء':'التفاصيل'}</button></td></tr>${op?`<tr><td colspan="4"><div class="tbl-wrap"><table><tbody>${L.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>`<tr><td class="d" style="white-space:nowrap">${esc(ocDmy(m.date))}</td><td class="tl">${esc(m.desc)}${m.why?' <small class="note">— '+esc(m.why)+'</small>':''}</td><td class="tl"><small>${esc(m.item||'')}</small></td><td class="n">${fmt(m.val)}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`}).join('')}</tbody></table></div></div>`}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ocx]');if(!b)return;const a=b.dataset.ocx;
   if(a==='sktog')OC.skOpen=!OC.skOpen;else if(a==='rctog')OC.rcOpen=OC.rcOpen===false;else if(a==='labtog')OC.labOpen=OC.labOpen===b.dataset.s?null:b.dataset.s;else if(a==='outtog')OC.outOpen=OC.outOpen===b.dataset.k?null:b.dataset.k;
+  else if(a==='nptog')OC.npOpen=OC.npOpen===false;
+  else if(a==='npset'){OC.tab='co';render();const el=document.getElementById('ocNpSet');if(el)el.scrollIntoView({block:'start'});return}
+  else if(a==='npdel'){const site=S.sites.find(s=>s.id===OC.site);if(!site||!OC.ce||OC.ce.data.status==='approved')return;const np=ocNpSet(site.id),K=new Set(ocAllMv(site).filter(m=>m.item&&np.has(regNormK(m.item))).map(m=>m.key)),L=(OC.ce.data.lines||[]).filter(l=>l.src&&K.has(l.src)),D=L.filter(l=>!ocNum(l.prevQ)),kept=L.length-D.length;
+    if(!D.length){flash('سطورها لها «سابق» من مستخلص معتمد، فلا تُحذف تلقائيًا.',1);return}if(!confirm('حذف '+ttN(D.length,'سطر','سطرين','سطور')+' من المسودة؟'+(kept?'\nويبقى '+kept+' له «سابق».':'')+'\nتبقى المصروفات نفسها في الموقع، ويمكنك التراجع.'))return;
+    ocCk();const X=new Set(D);OC.ce.data.lines=OC.ce.data.lines.filter(l=>!X.has(l));OC.dirty=true;OC.edAt=Date.now();ocCk()}
   else if(a==='proj'){OC.tab='proj';render();window.scrollTo({top:0});return}
   else if(a==='rev'){OC.tab='rev';OC.rf='new';render();const el=document.getElementById('ocrev_'+b.dataset.s);if(el)el.scrollIntoView({block:'start'});return}
   S.justSaved=true;render()});
 function ocMissSecs(site,P){const secs=P.data.secs||[],pf=igPfOfSite(site.id),hid=new Set((appLs('adc_oc_miss_v1')||{})[site.id]||[]),used=new Map();
   for(const e of S.exp)if(e.siteId===site.id&&!e.deleted&&!e._priv&&e.item){const g=igOf(e.item,pf);if(g)used.set(regNormK(g),(used.get(regNormK(g))||0)+1)}
   if(typeof SO!=='undefined'&&SO.d)for(const x of accInvs({ids:new Set([site.id])})){const g=x.sitem?igOf(x.sitem,pf):'';if(g)used.set(regNormK(g),(used.get(regNormK(g))||0)+1)}
-  return igNames(pf).filter(g=>!secs.some(s=>regNormK(s.g)===regNormK(g))&&!hid.has(regNormK(g))).map(g=>({g,n:used.get(regNormK(g))||0})).sort((a,b)=>b.n-a.n)}
+  return igNames(pf).filter(g=>regNormK(g)!==regNormK('نثريات')&&!secs.some(s=>regNormK(s.g)===regNormK(g))&&!hid.has(regNormK(g))).map(g=>({g,n:used.get(regNormK(g))||0})).sort((a,b)=>b.n-a.n)}
 function ocMissCard(site,P){const L=ocMissSecs(site,P);if(!L.length)return '';
   return `<div class="card due-card no-print" id="ocMiss"><div class="sec-h">بنود عامة في الموقع ليست أقسامًا في المستخلص (${L.length})</div><p class="note">لن تظهر هنا ولن تدخل فواتيرها ومصروفاتها حتى تُضاف قسمًا في ملف المشروع.</p>${L.map(x=>`<div class="row" style="gap:8px;align-items:center;padding:4px 0"><span style="flex:1"><b>${esc(x.g)}</b> <small class="note">${x.n?x.n+' حركة':'لا حركات بعد'}</small></span><button type="button" class="primary" data-ocmiss="add" data-g="${esc(x.g)}">أضفه</button><button type="button" class="ghost" data-ocmiss="hide" data-g="${esc(x.g)}">إخفاء</button></div>`).join('')}${L.length>1?'<div class="row" style="margin-top:6px"><button type="button" class="ghost" data-ocmiss="all">أضفها كلها</button></div>':''}</div>`}
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ocmiss]');if(!b)return;const site=S.sites.find(s=>s.id===OC.site),P=site&&ocProj(site.id);if(!P)return;const a=b.dataset.ocmiss;
@@ -10656,7 +10696,7 @@ function ocCertEdit(site,P,T,c0){
     <label class="oc-inl">حتى تاريخ ${appr?'<b>'+esc(ocDmy(c.data.date))+'</b>':`<input type="date" data-ce="date" value="${esc(c.data.date||'')}">`}</label></div>
     ${!appr&&R&&R.n?(()=>{const af=R.open.filter(m=>(m.date||'')>(c.data.date||'')).length,n=R.n-af;return `<div class="${n?'warn-box':'note'}">${n?'⚠ '+n+' '+(n===1?'فاتورة أو مصروف':'فواتير ومصروفات')+' حتى تاريخ المستخلص لم تُراجع بعد — ':'رُوجعت كل الحركات حتى تاريخ المستخلص. '}${af?'بعد التاريخ: '+af+' — ':''}<button type="button" class="linkish" data-oc="tab" data-v="rev">راجعها</button></div>`})():''}
     ${!appr?'<p class="note">تكتب «إجمالي الحصر» ويُحسب الحالي تلقائيًا (الإجمالي − السابق). يُكتب خصم الاستشاري في نسبة التنفيذ (مثل 92.6). كل خانة قابلة للتعديل حتى الاعتماد.</p>':''}</div>
-   ${BQ?'':ocFindCardBox(site)}<div class="card" id="ocSum">${ocSumHTML(c,K,appr)}</div>${RC?ocRecCard(RC)+ocOutCard(site,P,T,RC,R):''}
+   ${BQ?'':ocFindCardBox(site)}<div class="card" id="ocSum">${ocSumHTML(c,K,appr)}</div>${RC?ocRecCard(RC)+ocNpCard(site,c,RC)+ocOutCard(site,P,T,RC,R):''}
    ${filled.length>1&&(c.data.lines||[]).length>OC_FOLD?`<div class="tt-b no-print" id="ocFolds"><button type="button" class="ghost" data-ocfold="*1">فتح كل الأقسام</button><button type="button" class="ghost" data-ocfold="*0">طي كل الأقسام</button></div>`:''}${filled.map(x=>`<div class="oc-secw" id="ocsw_${esc(x.s.id)}">${secHTML(x)}</div>`).join('')}
    ${!appr&&empty.length?`<div class="card"><div class="sec-h">أقسام من غير سطور</div><div class="row" style="gap:6px;flex-wrap:wrap">${empty.map(x=>`<span class="chip">${x.i} — ${esc(x.s.g||x.s.title)} <button type="button" class="linkish" data-oc="${BQ?'nbopen':'ladd'}" data-s="${esc(x.s.id)}" data-p="lab">${BQ?'+ بند جديد':'+ سطر'}</button>${BQ?'':` <button type="button" class="linkish" data-oc="mvopen" data-s="${esc(x.s.id)}" data-p="sup">+ فواتير</button>`}</span>`).join('')}</div>${BQ&&OC.nb&&empty.some(x=>x.s.id===OC.nb)?`<div class="tbl-wrap"><table class="oc-t"><tbody>${ocNbRow(OC.nb,false)}</tbody></table></div>`:''}</div>`:''}
    ${BQ&&!appr&&siteBoss(site)&&site.igMode!=='boq'?`<p class="note">البنود العامة للموقع ممكن تبقى بنود المقايسة نفسها — من «البنود العامة لهذا الموقع» في ملخص الموقع اختار «من مقايسة ملف المشروع».</p>`:''}
@@ -10933,10 +10973,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
   if(a==='coadd'){const v=(document.getElementById('ocCoAdd')||{}).value;if(!v)return;ocSetCo(site.id,[...ocCoList(site.id),v]);render();return}
   if(a==='codel'){ocSetCo(site.id,ocCoList(site.id).filter(x=>regNormK(x)!==regNormK(b.dataset.v)));render();return}
   if(a==='coprint'){OC.printing={co:site.id};printReport('ocert');return}
-  if(a==='coconv'){const its=[...document.querySelectorAll('[data-occo]:checked')].map(x=>x.dataset.occo);if(!its.length||!OC.coCon)return;
+  if(a==='npadd'){const v=(document.getElementById('ocNpAdd')||{}).value;if(!v)return;ocSetNp(site.id,[...ocNpList(site.id),v]);render();return}
+  if(a==='npdel'){ocSetNp(site.id,ocNpList(site.id).filter(x=>regNormK(x)!==regNormK(b.dataset.v)));render();return}
+  if(a==='conp'){const v=b.dataset.v;ocSetNp(site.id,[...ocNpList(site.id),v]);flash('نُقل «'+v+'» بكل حركاته إلى النثريات.');render();return}
+  if(a==='coconv'||a==='npconv'){const isNp=a==='npconv',its=[...document.querySelectorAll('[data-occo]:checked')].map(x=>x.dataset.occo);if(!its.length||!OC.coCon)return;
     const L=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&e.contractor===OC.coCon&&its.includes(e.item||'')&&canEditRec(e));
-    if(!confirm('تعليم '+its.length+' بند «على حساب الشركة» في «'+site.name+'» وشيل «'+OC.coCon+'» من '+L.length+' حركة؟'))return;
-    ocSetCo(site.id,[...ocCoList(site.id),...its]);for(const e of L){const r={...clean(e),contractor:'',updated:Date.now(),editedById:S.uid||''};delete r.conPend;queue('expenses',e.id,r)}
+    if(!confirm('تعليم '+its.length+' بند '+(isNp?'«نثريات»':'«على حساب الشركة»')+' في «'+site.name+'» وشيل «'+OC.coCon+'» من '+L.length+' حركة؟'))return;
+    if(isNp)ocSetNp(site.id,[...ocNpList(site.id),...its]);else ocSetCo(site.id,[...ocCoList(site.id),...its]);for(const e of L){const r={...clean(e),contractor:'',updated:Date.now(),editedById:S.uid||''};delete r.conPend;queue('expenses',e.id,r)}
     flash('حُوِّلت '+L.length+' حركة.');render();return}
   if(a==='cohide'){for(const r of (S.cons||[]).filter(r=>!r.hidden&&r.name&&regNormK(r.name)===regNormK(OC.coCon)&&canEditRec(r)))queue('contractors',r.id,{...clean(r),hidden:true,updated:Date.now()});flash('أُخفي «'+OC.coCon+'» من القائمة.');OC.coCon='';render();return}
   /* المراجعة */
