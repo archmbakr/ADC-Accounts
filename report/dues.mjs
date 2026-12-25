@@ -3,7 +3,7 @@ const num = v => (+v || 0);
 const r2 = v => Math.round(num(v) * 100) / 100;
 const fmt = v => r2(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PAY_ITEM = 'دفعة مورد تحت الحساب';
+const PAY_ITEM = 'دفعة مورد تحت الحساب', PAY_CON = 'دفعة مقاول تحت الحساب';
 const norm = v => String(v ?? '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const ts = m => m.created_at ? Date.parse(m.created_at) : num((m.data || {}).at);
 const taxV = (v, rate) => num(rate) > 0 ? r2(num(v) * num(rate) / 100) : 0;
@@ -46,13 +46,20 @@ export function siteDues({ siteId, moves, exps, certs, boq, kindOf }) {
   for (const m of ms) if ((m.kind === 'ret' || m.kind === 'cn') && !(m.data || {}).supPend) { const k = norm((m.data || {}).supplier); const y = sup.get(k); if (y) y.due -= crVal(m); }
   /* المدفوع للمورد — نفس قاعدة التطبيق (supPaySide): المورد كل دفعاته؛ «مقاول ومورد» دفعات «تحت الحساب» وبنود توريد فواتيره (أو بند فيه «توريد») بس */
   const sitemsOf = new Map(); for (const x of invoices(ms)) if (x.sup && !x.pend) { const k = norm(x.sup); if (!sitemsOf.has(k)) sitemsOf.set(k, new Set()); if (x.sitem) sitemsOf.get(k).add(norm(x.sitem)); }
-  const supSide = (e, y, k) => { if (e.item === PAY_ITEM || kindOf(y.name) !== 'both') return true; const it = norm(e.item || ''); return (sitemsOf.get(k) || new Set()).has(it) || /توريد/.test(e.item || ''); };
+  const supSide = (e, y, k) => { if (e.item === PAY_CON) return false; if (e.item === PAY_ITEM || kindOf(y.name) !== 'both') return true; const it = norm(e.item || ''); return (sitemsOf.get(k) || new Set()).has(it) || /توريد/.test(e.item || ''); };
   for (const [k, y] of sup) { const paid = r2(ex.filter(e => norm(e.contractor) === k && supSide(e, y, k)).reduce((a, e) => a + num(e.amount), 0)); rows.push({ name: y.name, kind: 'مورد', item: '', due: r2(y.due), paid, left: r2(y.due - paid), note: y.n === 1 ? 'فاتورة واحدة' : y.n === 2 ? 'فاتورتان' : y.n + ' فواتير' }); }
   const site = certs.filter(c => c.site_id === siteId), g = new Map();
   for (const c of site) { const k = c.contractor + '|' + String((c.data || {}).item || '').trim(); if (!g.has(k)) g.set(k, []); g.get(k).push(c); }
+  const cr = [];
   for (const [k, L] of g) { const ap = L.filter(c => c.status === 'approved').sort((a, b) => b.no - a.no)[0]; if (!ap) continue; const it = String((ap.data || {}).item || '').trim();
     const due = certAfter(ap, certs, boq), paid = r2(ex.filter(e => norm(e.contractor) === norm(ap.contractor) && String(e.item || '').trim() === it).reduce((a, e) => a + num(e.amount), 0));
-    rows.push({ name: ap.contractor, kind: kindOf(ap.contractor) === 'supplier' ? 'مورد' : 'مقاول', item: it, due, paid, left: r2(due - paid), note: 'مستخلص رقم ' + ap.no }); }
+    const first = L.filter(c => c.status === 'approved').reduce((m, c) => { const d = (c.data || {}).date || ''; return m === null || d < m ? d : m; }, null) || '';
+    cr.push({ first, name: ap.contractor, kind: kindOf(ap.contractor) === 'supplier' ? 'مورد' : 'مقاول', item: it, due, paid, left: r2(due - paid), note: 'مستخلص رقم ' + ap.no }); }
+  /* «دفعة مقاول تحت الحساب»: على مستخلصاته المعتمدة، الأقدم أولًا، والباقي مقدم (نفس conSplit في التطبيق) */
+  const lump = new Map(); for (const e of ex) if (e.item === PAY_CON && e.contractor) { const k = norm(e.contractor), o = lump.get(k) || { name: e.contractor, v: 0 }; o.v = r2(o.v + num(e.amount)); lump.set(k, o); }
+  for (const [k, o] of lump) { let rest = o.v; for (const x of cr.filter(x => norm(x.name) === k).sort((a, b) => a.first.localeCompare(b.first) || a.item.localeCompare(b.item, 'ar'))) { if (rest <= 0.004) break; if (x.left <= 0.004) continue; const t = r2(Math.min(rest, x.left)); x.paid = r2(x.paid + t); x.left = r2(x.left - t); rest = r2(rest - t); }
+    if (rest > 0.004) rows.push({ name: o.name, kind: 'مقاول', item: 'مقدم للمقاول', due: 0, paid: rest, left: r2(-rest), note: 'دفعات تحت الحساب' }); }
+  for (const { first, ...x } of cr) rows.push(x);
   return rows.sort((a, b) => b.left - a.left);
 }
 export function duesTable(rows, siteName) {
