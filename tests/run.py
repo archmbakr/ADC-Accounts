@@ -1785,10 +1785,47 @@ def t_petty(b, port):
     finally:
         a.close()
 
+def month_seed():
+    sd = base_seed()
+    ex = lambda i, dt, am, **k: doc('expenses/' + i, {'siteId': 's1', 'amount': am, 'date': dt, 'item': 'أعمال السباكة', 'contractor': 'مقاول أحمد', 'method': 'cash', 'notes': 'حركة ' + i, 'created': 8000, 'updated': 8000, **k})
+    sd['docs'] += [ex('m%d' % i, '2025-03-%02d' % (i % 27 + 1), 10 + i) for i in range(120)]
+    sd['docs'] += [ex('mc', '2025-03-05', 5000, custodyId='cuX'), ex('ml', '2025-03-06', 700), ex('ma', '2025-04-01', 333),
+                   doc('expenses/mo', {'siteId': 's2', 'amount': 99, 'date': '2025-03-09', 'item': 'أعمال السباكة', 'contractor': 'مقاول أحمد', 'method': 'cash', 'notes': 'موقع آخر', 'created': 8000}),
+                   doc('deposits/md', {'siteId': 's1', 'amount': 4444, 'date': '2025-03-10', 'method': 'bank', 'notes': 'إيداع', 'created': 8000})]
+    sd['owner_docs'] = [{'id': 'pj', 'kind': 'proj', 'site_id': 's1', 'site_owner': None, 'data': {'tpl': 'tp', 'secs': [{'id': 'sA', 'g': 'x', 'title': 'x', 'parts': {}}], 'boq': []}},
+                        {'id': 'oc1', 'kind': 'cert', 'site_id': 's1', 'site_owner': None, 'data': {'no': 1, 'date': d(0), 'status': 'draft', 'lines': [{'id': 'l1', 's': 'sA', 'part': 'srv', 'src': 'e:ml', 'desc': 'نقل', 'rate': 700, 'prevQ': 0, 'totQ': 1, 'pct': 100}]}}]
+    return sd
+
+def t_month(b, port):
+    """نقل مصروفات شهر كامل إلى السلة واسترجاعها: العهدة وسطور مستخلص المالك والإيداعات والشهور والمواقع الأخرى ثابتة."""
+    a = App(b, port, month_seed(), OWNER); w = a.p.wait_for_timeout; msgs = []
+    a.p.on('dialog', lambda x: (msgs.append(x.message), x.accept()))
+    live = lambda: a.ev("S.exp.filter(e=>/^m/.test(e.id)).map(e=>e.id).sort()")
+    srv = lambda: a.ev("window.__DB.docs.filter(x=>/expenses\\/m\\d+$/.test(x.path)&&x.data.deleted).length")
+    bal = lambda: a.ev("(()=>{const x=bal('s1');return [x.dep,x.exp]})()")
+    try:
+        a.go('s1'); b0 = bal(); l0 = live(); r0 = a.ev("JSON.stringify(clean(S.exp.find(e=>e.id==='m7')))")
+        a.p.click('[data-pop="siteMenu"]'); w(200); a.p.click('[data-prg="open"]'); w(900)
+        t = a.p.inner_text('#prgCard'); expect('03 - 2025' in t and '120' in t and '04 - 2025' in t, f'الشهور مش ظاهرة: {t[:200]}')
+        a.p.click('[data-prg="keep"][data-m="2025-03"]'); w(300)
+        t = a.p.inner_text('#prgCard'); expect('من عهدة مهندس' in t and 'داخل مستخلص المالك' in t, 'أسباب البقاء مش ظاهرة')
+        a.p.click('[data-prg="go"][data-m="2025-03"]'); w(3500)
+        expect('120' in msgs[0] and 'يبقى في مكانه: 2' in msgs[0], f'رسالة التأكيد ناقصة: {msgs}')
+        expect(live() == ['ma', 'mc', 'ml', 'mo'], f'اتشال غير المطلوب: {live()[:9]}')
+        expect(srv() == 120, f'الحذف ما وصلش كله للخادم: {srv()}')
+        b1 = bal(); expect(b1[0] == b0[0] and abs(b0[1] - b1[1] - sum(10 + i for i in range(120))) < .01, f'الرصيد غلط: {b0} {b1}')
+        a.p.click('[data-prg="back"]'); w(3500)
+        expect(live() == l0 and srv() == 0 and bal() == b0, 'الاسترجاع ما رجّعش كل حاجة')
+        z = lambda j: {k: v for k, v in json.loads(j).items() if k not in ('updated', 'editedBy', 'editedById')}
+        expect(z(a.ev("JSON.stringify(clean(S.exp.find(e=>e.id==='m7')))")) == z(r0), 'الحركة رجعت متغيرة')
+        a.check('نقل شهر')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month)]
 
 def main():
     from playwright.sync_api import sync_playwright
