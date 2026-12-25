@@ -1733,10 +1733,62 @@ def t_entry1(b, port):
     finally:
         a.close()
 
+def petty_seed():
+    sd = batch_b_seed()
+    sd['docs'] += [doc('items/n1', {'name': 'الأمن الصناعي', 'type': 'srv', 'created': 4}),
+                   doc('items/n2', {'name': 'نظافة الموقع', 'type': 'lab', 'created': 5}),
+                   doc('expenses/np1', {'siteId': 's1', 'amount': 4000, 'date': d(3), 'item': 'الأمن الصناعي', 'method': 'cash', 'notes': 'خوذ وسترات', 'created': 7201}),
+                   doc('expenses/np2', {'siteId': 's1', 'amount': 1500, 'date': d(2), 'item': 'نظافة الموقع', 'contractor': 'مقاول أحمد', 'method': 'cash', 'notes': 'نظافة', 'created': 7202}),
+                   doc('expenses/np3', {'siteId': 's1', 'amount': 700, 'date': d(1), 'item': 'الأمن الصناعي', 'method': 'cash', 'notes': 'لافتات', 'created': 7203}),
+                   doc('expenses/np4', {'siteId': 's2', 'amount': 900, 'date': d(1), 'item': 'الأمن الصناعي', 'method': 'cash', 'notes': 'موقع آخر', 'created': 7204})]
+    for x in sd['docs']:
+        if x['path'] == 'items/g1': x['data']['items'] += ['الأمن الصناعي', 'نظافة الموقع']
+        if x['path'].endswith('sites/s1'): x['data']['coItems'] = ['الأمن الصناعي']
+    L = sd['owner_docs'][1]['data']['lines']; L[0]['rate'] = 70000
+    L.append({'id': 'l2', 's': 'sA', 'part': 'srv', 'src': 'e:np3', 'desc': 'لافتات', 'rate': 700, 'cq': 1, 'prevQ': 0, 'totQ': 1, 'pct': 100})
+    return sd
+
+def t_petty(b, port):
+    """النثريات: نقل بند من «على حساب الشركة» إلى النثريات من غير لمس الحركات، خارج مستخلص المالك، وجدول الفرق (المالك − المقاولين − النثريات)."""
+    a = App(b, port, petty_seed(), OWNER); w = a.p.wait_for_timeout
+    a.p.on('dialog', lambda x: x.accept())
+    S1 = "S.sites.find(s=>s.id==='s1')"
+    mv = lambda: a.ev(f"ocMoves({S1},ocProj('s1'),ocTplOf(ocProj('s1'))).concat(ocSkipped({S1},ocProj('s1'),ocTplOf(ocProj('s1')))).map(m=>m.key)")
+    calc = lambda: a.ev(f"(()=>{{const s={S1},P=ocProj('s1'),T=ocTplOf(P),c=OC.ce||ocCerts('s1')[0];const N=ocNpCalc(s,c,ocRecon(s,P,T,c,ocCalc(c,P,T),ocReview(s)));return {{own:N.own,cert:N.cert,d:N.d,v:N.v,n:N.n,left:N.left,inC:N.inC.length}}}})()")
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='co';render()"); w(400)
+        e0 = a.ev("JSON.stringify(S.exp.filter(e=>/^np/.test(e.id)))"); bal = a.ev("S.exp.filter(e=>e.siteId==='s1'&&!e.deleted).reduce((a,e)=>a+amt(e),0)")
+        expect('e:np2' in mv(), 'مصروف النظافة لازم يبان قبل ما يبقى نثريات')
+        a.p.click('[data-oc="conp"][data-v="الأمن الصناعي"]'); w(500)
+        a.p.select_option('#ocNpAdd', 'نظافة الموقع'); a.p.click('[data-oc="npadd"]'); w(500)
+        expect(a.ev("ocNpList('s1').length") == 2 and not a.ev("ocIsCo('s1','الأمن الصناعي')"), 'البند ما اتنقلش من على حساب الشركة إلى النثريات')
+        expect(a.ev("ocNpList('s2').length") == 0, 'النثريات سرت على موقع آخر')
+        srv = a.ev("window.__DB.docs.find(x=>/sites\\/s1$/.test(x.path)).data")
+        expect(srv.get('npItems') == ['الأمن الصناعي', 'نظافة الموقع'] and srv.get('coItems') == [], f'الاختيار ما وصلش للخادم: {srv}')
+        expect(a.ev("JSON.stringify(S.exp.filter(e=>/^np/.test(e.id)))") == e0 and a.ev("S.exp.filter(e=>e.siteId==='s1'&&!e.deleted).reduce((a,e)=>a+amt(e),0)") == bal, 'النقل غيّر الحركات أو رصيد الموقع')
+        expect(not [k for k in mv() if k.startswith('e:np')], 'النثريات لسه بتظهر في المراجعة')
+        expect(a.ev("ocCoSum('s1')") == 0, 'النثريات لسه محسوبة على الشركة')
+        a.ev("OC.tab='certs';OC.cur='oc1';render()"); w(600)
+        N = calc(); expect(N == {'own': 70000, 'cert': 50000, 'd': 20000, 'v': 5500, 'n': 2, 'left': 14500, 'inC': 1}, f'حساب النثريات غلط: {N}')
+        t = a.p.inner_text('#ocNp'); expect('14,500' in t and 'داخلة سطورًا' in t, f'الكارت ناقص: {t}')
+        a.p.click('#ocNp [data-ocx="npdel"]'); w(500)
+        N = calc(); expect(N['inC'] == 0 and N['v'] == 6200 and N['left'] == 13800 and N['own'] == 70000, f'حذف سطر النثريات من المسودة غلط: {N}')
+        a.ev("OC.ce.data.lines[0].rate=40000;render()"); w(400)
+        expect(calc()['d'] == -10000 and '−10,000' in a.p.inner_text('#ocNp'), 'الفرق السالب مش ظاهر')
+        expect('نثريات (خارج المستخلص)' in a.p.inner_text('#ocOut'), 'النثريات مش في «مصروفات خارج البنود»')
+        a.p.click('#ocNp [data-ocx="nptog"]'); w(300)
+        expect(a.p.locator('#ocNpLeft').count() == 0, '«إخفاء» ما اشتغلش')
+        a.ev("OC.npOpen=true;ocSetNp('s1',['الأمن الصناعي'])"); w(300)
+        expect('e:np2' in mv(), 'إزالة البند من النثريات ما رجّعتوش')
+        a.check('النثريات')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty)]
 
 def main():
     from playwright.sync_api import sync_playwright
