@@ -10,6 +10,7 @@
     python tests/run.py owner limits   # اختبارات بالاسم
 متغيرات اختيارية: CHROME=/path/to/chrome  ·  APP=path/to/index.html
 """
+import re
 import functools, http.server, json, os, sys, threading, time, traceback
 from datetime import date, timedelta
 from pathlib import Path
@@ -1841,10 +1842,81 @@ def t_imp_template(b, port):
     finally:
         a.close()
 
+def debt_seed():
+    sd = base_seed()
+    for x in sd['docs']:
+        if x['path'] == 'items/i1': x['data']['type'] = 'lab'
+        if x['path'] == 'items/i2': x['data']['type'] = 'sup'
+    sd['docs'] = [x for x in sd['docs'] if not re.search(r'expenses/', x['path'])]
+    ex = lambda i, am, dy, item, con='', **k: doc('expenses/' + i, {'siteId': 's1', 'amount': am, 'date': d(dy), 'item': item, 'contractor': con, 'method': 'cash', 'notes': i, 'created': 7000, **k})
+    sd['docs'] += [doc('items/g1', {'name': 'أعمال الخرسانة', 'kind': 'group', 'items': ['أعمال السباكة', 'توريدات حديد', 'نقل حديد'], 'created': 1}),
+                   doc('items/g2', {'name': 'أعمال المحارة', 'kind': 'group', 'items': ['محارة'], 'created': 1}),
+                   doc('items/x1', {'name': 'محارة', 'type': 'lab', 'created': 3}), doc('items/x2', {'name': 'نقل حديد', 'type': 'srv', 'created': 3}),
+                   ex('q1', 10000, 20, 'أعمال السباكة', 'مقاول أحمد'), ex('q2', 50000, 9, 'دفعة مقاول تحت الحساب', 'مقاول أحمد'), ex('q3', 700, 5, 'نقل حديد'),
+                   ex('q4', 100, 4, 'توريدات حديد', 'مورد الحديد')]
+    cc = lambda i, item, dy, cum, deds, st='approved': {'id': i, 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 1, 'status': st, 'updated_at': '2026-11-01T00:00:00Z', 'data': {'item': item, 'date': d(dy), 'cum': cum, 'ret_pct': 5, 'deds': deds}}
+    sd['certs'] = [cc('k1', 'أعمال السباكة', 15, 40000, [{'desc': 'خصم', 'amount': 1000}]), cc('k2', 'محارة', 12, 30000, [])]
+    sd['owner_docs'] = [{'id': 'pj', 'kind': 'proj', 'site_id': 's1', 'site_owner': None, 'data': {'tpl': 'tp', 'oldTo': '2020-01-01', 'secs': [{'id': 'sA', 'g': 'أعمال الخرسانة', 'title': 'أعمال الخرسانة', 'parts': {}}, {'id': 'sB', 'g': 'أعمال المحارة', 'title': 'أعمال المحارة', 'parts': {}}], 'boq': []}},
+                        {'id': 'oc1', 'kind': 'cert', 'site_id': 's1', 'site_owner': None, 'data': {'no': 1, 'date': d(0), 'status': 'draft', 'lines': [{'id': 'l1', 's': 'sA', 'part': 'lab', 'desc': 'م', 'rate': 45000, 'prevQ': 0, 'totQ': 1, 'pct': 100}]}}]
+    sd['store_moves'] = [{'id': 'v1', 'site_id': 's1', 'kind': 'in', 'date': d(8), 'deleted': False, 'created_at': '2026-11-01T10:00:00Z', 'data': {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'sx', 'qty': 1, 'price': 600, 'bon': 'bb', 'inv': '7'}}]
+    return sd
+
+def t_debts(b, port):
+    """دفعة مقاول تحت الحساب (الأقدم أولًا ثم مقدم) والمديونيات: الفعلي = المدفوع + المستحق للمقاولين والموردين."""
+    a = App(b, port, debt_seed(), OWNER); w = a.p.wait_for_timeout
+    split = lambda: a.ev("conPaySplit(S.exp).filter(e=>e._alloc).map(e=>[e.item,e.amount])")
+    try:
+        a.go('__ocert'); w(400)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad()]).then(()=>1)"); w(500)
+        # السباكة: 40000 - 2000 تأمين - 1000 خصم - 10000 مدفوع = 27000 ؛ المحارة 28500 يتبقى لها 23000
+        expect(split() == [['أعمال السباكة', 27000], ['محارة', 23000]], f'توزيع دفعة المقاول غلط: {split()}')
+        R = {x[0]: x[1:] for x in a.ev("accConRows({ids:new Set(['s1'])}).map(x=>[ctItem(x.c),x.paid,x.left])")}
+        expect(R == {'أعمال السباكة': [37000, 0], 'محارة': [23000, 5500]}, f'حساب المقاول غلط: {R}')
+        expect(a.ev("S.exp.filter(e=>e.siteId==='s1').reduce((t,e)=>t+amt(e),0)") == 60800 and a.ev("payAlloc(S.exp).filter(e=>e.siteId==='s1').reduce((t,e)=>t+amt(e),0)") == 60800, 'التوزيع غيّر الإجمالي')
+        a.ev("OC.tab='certs';OC.cur='oc1';render()"); w(600)
+        Q = a.ev("(()=>{const s=S.sites.find(x=>x.id==='s1'),P=ocProj('s1'),T=ocTplOf(P),c=OC.ce;return ocRecon(s,P,T,c,ocCalc(c,P,T),ocReview(s)).rows.map(o=>[o.paid,o.owC,o.owS,o.act,o.diff])})()")
+        # خرسانة: 37000 + 700 + 100 ؛ عليه تأمين 2000 ؛ مورد 500 ؛ محارة 23000 + 7000
+        expect(Q == [[37800, 2000, 500, 40300, 4700], [23000, 7000, 0, 30000, -30000]], f'المديونيات غلط: {Q}')
+        a.p.click('[data-ocx="dbtog"]'); w(300); t = a.p.inner_text('#ocDebt')
+        expect('9,500' in t and 'مورد الحديد' in t and '3,500' in t, f'تفاصيل المديونيات ناقصة: {t}')
+        # دفعة أكبر من المستحق ← مقدم ؛ ومستخلص تحت الحساب يشوف نصيبه قبل الاعتماد
+        a.ev("queue('expenses','q5',{siteId:'s1',amount:9000,date:today(),item:PAY_CON,contractor:'مقاول أحمد',method:'cash',notes:'x',created:9000})"); w(500)
+        expect(split()[-1] == ['مقدم للمقاول', 3500] and split()[-2] == ['محارة', 5500], f'المقدم غلط: {split()}')
+        n = a.ev("(()=>{const c={id:'n1',site_id:'s1',contractor:'مقاول أحمد',no:1,status:'draft',data:{item:'بند جديد',date:today(),cum:2000,ret_pct:0,deds:[]}};return ctCalc(c).prevPaid})()")
+        expect(n == 2000, f'المستخلص الجديد مش شايف المقدم: {n}')
+        a.ev("OC.cur=null;OC.ce=null;OC.dirty=false;SP.type='con';SP.name='مقاول أحمد';SP.shape='full'"); a.ev("SP.sites=null")
+        h = a.ev("(()=>{const d=spContractor();return d?d.body:''})()"); expect('مقدم للمقاول' in h, 'المقدم مش ظاهر في كشف المقاول')
+        a.go('s1'); expect('دفعة مقاول تحت الحساب' in a.ev("regSelect('zz','items')"), 'البند مش في القائمة')
+        a.check('المديونيات')
+    finally:
+        a.close()
+
+def t_imp_types(b, port):
+    """الاستيراد: تحديد نوع البند الجديد وبنده العام من الشاشة، والاحتواء لا يحوّل الاسم، والهيدر × وسهم التحديث."""
+    sd = petty_seed(); sd['docs'] += [doc('items/z5', {'name': 'عمالة', 'type': 'lab', 'created': 9}), doc('items/z6', {'name': 'بند بلا نوع', 'created': 9}), doc('items/g9', {'name': 'أعمال البياض', 'kind': 'group', 'items': [], 'created': 9})]
+    a = App(b, port, sd, OWNER); w = a.p.wait_for_timeout
+    rows = [['القيمة', 'البيان', 'التاريخ', 'البند', 'المقاول / المورد'], [10, 'أ', '2026-11-01', 'مصاريف بياض', ''], [20, 'ب', '2026-11-02', 'عمالة مباني', ''], [30, 'ج', '2026-11-03', 'بند بلا نوع', ''], [40, 'د', '2026-11-04', 'دفعة مقاول تحت الحساب', 'مقاول أحمد']]
+    try:
+        a.go('s1'); a.ev("(()=>{const rows=%s,g=guessMap(rows);S.imp={siteId:'s1',kind:'exp',name:'t',rows,headerRow:g.row,map:g.map};buildImport();render()})()" % json.dumps(rows, ensure_ascii=False)); w(400)
+        nm = a.ev("S.imp.nm"); expect(nm.get('items:عمالة مباني') == 'new' and nm.get('items:مصاريف بياض') == 'new', f'الاسم اتحوّل لأقرب بند: {nm}')
+        expect(a.ev("[S.imp.nt['items:مصاريف بياض'],S.imp.ng['items:مصاريف بياض']]") == ['srv', 'أعمال البياض'], 'اقتراح النوع أو البند العام غلط')
+        expect(a.p.locator('#impGo').is_disabled() and a.p.locator('#impNeed').count() == 1, 'الإضافة متاحة قبل تحديد النوع')
+        a.p.select_option('[data-impnt="items:عمالة مباني"]', 'np'); w(300)
+        a.p.select_option('[data-impnt="items:بند بلا نوع"]', 'srv'); w(300)
+        a.p.select_option('[data-impng="items:بند بلا نوع"]', 'أعمال الخرسانة'); w(300)
+        expect(a.ev("S.imp.list.map(x=>x.st).join()") == 'ok,ok,ok,ok', 'صفوف لسه ناقصة: ' + str(a.ev("S.imp.list.map(x=>[x.st,x.errs])")))
+        a.p.click('#impGo'); w(1800)
+        expect(a.ev("[itType('مصاريف بياض'),igOf('مصاريف بياض',igPfOfSite('s1')),itType('بند بلا نوع'),igOf('بند بلا نوع',igPfOfSite('s1')),ocNpList('s1').includes('عمالة مباني'),itType('عمالة')]") == ['srv', 'أعمال البياض', 'srv', 'أعمال الخرسانة', True, 'lab'], 'البنود ما اتسجلتش بنوعها')
+        n = a.ev("window.__DB.docs.filter(x=>x.path.includes('expenses/')&&x.data.imported==='t').length"); expect(n == 4 and a.ev("S.exp.filter(e=>e.imported==='t'&&e.review).length") == 0, f'الحركات ما وصلتش: {n}')
+        expect('×' in a.p.inner_text('#hdrLock') and '⏻' not in a.p.inner_text('#hdrLock'), 'علامة الخروج')
+        a.check('بنود الاستيراد')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types)]
 
 def main():
     from playwright.sync_api import sync_playwright
