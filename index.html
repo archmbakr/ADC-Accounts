@@ -100,6 +100,7 @@ table.j-t td.date,table.j-t td.num{white-space:nowrap}table.j-t .j-notes{min-wid
 #ocNp table{min-width:0;width:100%}
 @media (max-width:700px){#ocNp th,#ocNp td{padding:7px 5px;font-size:13px;white-space:normal}#ocNp td.n{white-space:nowrap}#ocNp th{font-size:11.5px}}
 @media (max-width:700px){#prgCard table{min-width:0;width:100%}#prgCard th,#prgCard td{padding:7px 4px;font-size:13px}}
+.imp-new select{max-width:100%;margin:2px 0}.x-ic{font-size:1.25em;line-height:1;font-weight:700}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"></script><script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"><\/script>')</script></head><body>
 <title>ADC حسابات المواقع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -403,7 +404,7 @@ details.recon:not([open]){padding-block:12px}
 body.eng-mode .hdr-acts{display:none!important}
 .set-btn{display:inline-flex;align-items:center;gap:6px}.set-btn.on{border-color:var(--accent);color:var(--accent)}
 .hdr-sync{padding:4px 10px;font-size:13px;display:inline-flex;gap:5px;align-items:center}.hdr-sync .ic{display:inline-block;font-size:15px}.hdr-sync.spin .ic{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(-360deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:560px){.hdr-acts .set-btn{flex:0 0 auto}.set-btn .set-l{display:none}}
 .qs-multi{margin-top:10px}
 .ct-lines{min-width:860px}.ct-lines td,.ct-lines th{padding:5px 6px;vertical-align:middle}.ct-lines input{padding:5px 6px;min-width:70px}.ct-lines input.sm{width:72px;min-width:60px}
@@ -2793,7 +2794,8 @@ function ctCodes(lines){let g=0,n=0;const m={};for(const l of lines){const own=S
 function ctAutoCodes(lines){return ctCodes(lines.map(l=>({...l,code:''})))}
 function ctPrevOf(c,all){const ch=(all||CT.rows).filter(x=>x.id!==c.id&&ctKey(x)===ctKey(c)&&x.no<c.no).sort((a,b)=>a.no-b.no);return ch.length?ch[ch.length-1]:null}
 const ctCanSeePaid=()=>!appIsEngineer()||(isTechR(myRole())&&Array.isArray(CT.paid));
-function ctPaidLive(c){const d=c.data||{},it=ctItem(c);if(appIsEngineer())return r2((CT.paid||[]).filter(e=>e.site_id===c.site_id&&(e.contractor||'')===c.contractor&&(e.item||'')===it&&(!d.date||(e.date||'')<=d.date)).reduce((a,e)=>a+(+e.amount||0),0));return accConPaid(c.site_id,c.contractor,it,d.date||'',(S.exp||[]).filter(e=>!e._priv&&!e.deleted))}
+function ctPaidLive(c){const d=c.data||{},it=ctItem(c),E=appIsEngineer()?(CT.paid||[]).map((e,i)=>({id:'cp'+i,siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
+  return accConPaid(c.site_id,c.contractor,it,d.date||'',E,c)}
 /* cumulative quantities: «إجمالي حتى تاريخه» per line; سابق = same line in the previous certificate */
 function ctCalc(c,all){
   all=all||CT.rows;const d=c.data||{},prev=ctPrevOf(c,all),pd=prev?(prev.data||{}):{};
@@ -2812,7 +2814,7 @@ function ctCalc(c,all){
   if(!d.deds&&+d.other)mine.push({desc:d.oreason||'خصومات أخرى',amount:+d.other,no:c.no});
   const deds=[...pc.deds,...mine],dedNow=r2(mine.reduce((a,x)=>a+x.amount,0)),dedCum=r2(pc.dedCum+dedNow);
   const after=r2(works-ret-dedCum);
-  const prevPaid=d.prev_paid!=null?+d.prev_paid:(ctCanSeePaid()?ctPaidLive(c):null);
+  const prevPaid=d.prev_paid!=null?+d.prev_paid:(!CT._np&&ctCanSeePaid()?ctPaidLive(c):null);
   const net=prevPaid==null?null:r2(after-prevPaid);
   const ovRows=rows.filter(r=>r.over),needRows=ovRows.filter(r=>r.need),overVal=r2(ovRows.reduce((a,r)=>a+r.over.val,0)),needVal=r2(needRows.reduce((a,r)=>a+r.over.val,0));
   const ok=d.overOk&&d.overOk.tots||{},overBlocked=needRows.some(r=>!(ok[r.l.id]!=null&&r.tot<=+ok[r.l.id]+1e-9));
@@ -4553,7 +4555,7 @@ function cxTemplate(site){
 const IMPX_N=300,IMPX_FIRST=6;
 function impTemplate(site){
   const C=SOX.col,LS="'القوائم'",rev=typeof revCan==='function'&&revCan(site.id);
-  const its=[...(typeof PAY_ITEM!=='undefined'?[PAY_ITEM]:[]),...cxItems(site.id).filter(n=>n!==REV_ITEM&&n!==(typeof PAY_ITEM!=='undefined'?PAY_ITEM:''))],regs=(typeof regsFor==='function'?regsFor(site.id):[]).slice().sort((a,b)=>(a.kind===b.kind?0:a.kind==='supplier'?1:-1)||a.name.localeCompare(b.name,'ar'));
+  const its=[PAY_ITEM,PAY_CON,...cxItems(site.id).filter(n=>n!==REV_ITEM&&!isPay(n))],regs=(typeof regsFor==='function'?regsFor(site.id):[]).slice().sort((a,b)=>(a.kind===b.kind?0:a.kind==='supplier'?1:-1)||a.name.localeCompare(b.name,'ar'));
   const banks=(typeof bankList==='function'?bankList():[]).map(b=>b.name);
   const put=(sh,ref,v,s)=>{sh.cells[ref]={v,s}};
   const cdx=typeof cdOn==='function'&&cdOn();
@@ -4595,6 +4597,7 @@ function impTemplate(site){
    '2) القوائم المنسدلة من التطبيق وقت تنزيل النموذج. إذا كتبت بندًا أو اسمًا غير موجود فسيظهر لك عند الاستيراد لتسجّله أو تختار اسمًا مسجّلًا يشبهه.',
    '3) للشيك الآجل اختر «آجل» واكتب «تاريخ الاستحقاق» و«رقم الشيك».',
    '3ب) دفعة لمورد على كل فواتيره (من غير بند): اختر «'+(typeof PAY_ITEM!=='undefined'?PAY_ITEM:'')+'» في البند واكتب اسم المورد. التطبيق بيحسبها على المورد في الموقع ويوزّعها على بنود فواتيره (الأقدم الأول).',
+   '3ج) دفعة لمقاول له أكثر من بند: اختر «'+PAY_CON+'» في البند واكتب اسم المقاول. يوزّعها التطبيق على مستخلصاته المعتمدة، الأقدم أولًا، والباقي «مقدم للمقاول».',
    rev?'4) الحركة غير الكاملة: اكتب «نعم» في عمود «تأجيل»، أو اترك الخانة الناقصة فارغة. ستُسجَّل «تحت المراجعة»: تدخل في رصيد الموقع ولا تدخل في حساب أي مقاول أو بند حتى تُكملها من صفحة «تحت المراجعة» في التطبيق، وتظهر لك في «بانتظارك». السطر الذي ليس فيه مبلغ لا يُسجَّل.':'4) السطر الناقص لا يُسجَّل. تسجيل الحاجات غير الكاملة متاح للمدير وصاحب الموقع فقط.',
    '5) عمود «تنبيه» يوضح الناقص والأسماء الجديدة قبل الرفع، والتطبيق يراجع كل سطر مرة أخرى عند الاستيراد.',
    '6) لا تعدّل ورقة «القوائم».'].forEach((t,i)=>put(how,'A'+(i+1),t,i?0:15));
@@ -5438,7 +5441,7 @@ function spScopeNote(sites){return (APP&&typeof isAcct==='function'&&isAcct()?' 
 /* ---------- (ب) كشف موقع مختصر ---------- */
 function spSite(){
   const sites=spScope(),ids=new Set(sites.map(s=>s.id)),to=spTo(),debts=SP.mode==='debts';
-  const exp=spExp().filter(e=>ids.has(e.siteId)&&(e.date||'')<=to),dep=S.dep.filter(d=>ids.has(d.siteId)&&(d.date||'')<=to);
+  const exp=conPaySplit(spExp()).filter(e=>ids.has(e.siteId)&&(e.date||'')<=to),dep=S.dep.filter(d=>ids.has(d.siteId)&&(d.date||'')<=to);
   const EXP=spSum(exp),DEP=spSum(dep),ndE=spSum(exp.filter(e=>notDue(e,to))),ndD=spSum(dep.filter(d=>notDue(d,to)));
   let cu=0;for(const s of sites){const b=bal(s.id);cu+=b.cust||0}cu=r2(cu);
   const pct=v=>EXP?Math.round(v/EXP*100)+'%':'—';
@@ -5469,7 +5472,7 @@ function spSite(){
       const kk=ctCalc(ap);RET+=kk.ret;rows.push({n:ap.contractor,k:'مقاول باطن',src:'مستخلص رقم '+ap.no+' (معتمد)'+(it?' · '+esc(it):'')+(sites.length>1?' · '+esc(spSiteName(ap.site_id)):'')+note,due:kk.after,paid,nd})}
     // دفعات لمقاول على بند مالوش مستخلص
     const ckN=new Set(certs.map(c=>c.site_id+'|'+spN(c.contractor)+'|'+ctItem(c)));
-    const unl=exp.filter(e=>e.contractor&&conWithCert.has(e.siteId+'|'+spN(e.contractor))&&!ckN.has(e.siteId+'|'+spN(e.contractor)+'|'+(e.item||'').trim()));
+    const unl=exp.filter(e=>e.contractor&&e.item!==PAY_CADV&&conWithCert.has(e.siteId+'|'+spN(e.contractor))&&!ckN.has(e.siteId+'|'+spN(e.contractor)+'|'+(e.item||'').trim()));
     // الموردين: فواتير المخزن في نفس الموقع
     /* من محرك الحساب الواحد: لكل (موقع + مورد) */
     for(const E of accSupAll({ids,to,exps:exp,perSite:true})){const y={site:E.site,name:E.name,n:E.invs.length,cr:E.cr,bad:E.bad},pl=E.pays,paid=E.paid,nd=spSum(pl.filter(e=>notDue(e,to)));
@@ -5477,7 +5480,7 @@ function spSite(){
       if(y.bad.length){rows.push({n:y.name,k:'مورد',src,due:null,paid,nd,bad:true});warn.push(esc(y.name)+' — '+y.bad.map(x=>(x.inv?'فاتورة رقم '+esc(x.inv):'بون')+' ('+esc(x.date)+') فيها '+x.bad+' '+(x.bad===1?'صنف':'أصناف')+' من دون سعر').join('، ')+'. الرقم طبقًا للمصروفات ('+money0(paid)+') لحين مراجعة الفواتير، وغير داخل في إجمالي المديونيات.');continue}
       rows.push({n:y.name,k:'مورد',src,due:E.due,paid,nd})}
     const shown=rows.filter(r=>r.bad||r.due==null||Math.abs(r.due-r.paid)>0.004);
-    let DC=0,DS=0,ADV=0;
+    let DC=0,DS=0,ADV=spSum(exp.filter(e=>e.item===PAY_CADV));
     const tr=shown.map(r=>{let cell;if(r.bad)cell='<td class="n b" style="font-size:.9em">⚠ طبقًا للمصروفات<br>لحين مراجعة الفواتير</td>';else if(r.due==null)cell='<td class="n">—</td>';else{const d=r2(r.due-r.paid);if(d<0){ADV+=-d;cell=`<td class="n">(${money0(-d)})<br><small>دفعة مقدمة</small></td>`}else{if(r.k==='مورد')DS+=d;else DC+=d;cell=`<td class="n b neg">${money0(d)}</td>`}}
       return `<tr${r.bad?' class="warn-row"':''}><td class="tl">${esc(r.n)}</td><td>${r.k}</td><td class="tl">${r.src}</td><td class="n">${r.due==null?'—':money0(r.due)}</td><td class="n in">${money0(r.paid)}${r.nd?`<br><small>منها شيكات لم تستحق ${money0(r.nd)}</small>`:''}</td>${cell}</tr>`}).join('');
     D=r2(DC+DS);
@@ -5660,7 +5663,7 @@ function chkEditor(D,multi){const c=D.C.find(x=>x.k==='noitem');if(!c.rows.lengt
 const REC_B=[['con','في كشوف المقاولين (محسوبة)'],['sup','في كشوف الموردين'],['out','دفعات غير محسوبة في أي كشف'],['gen','مصروفات عامة (من غير اسم)']];
 function recData(sites,to){
   to=to||today();const ids=new Set(sites.map(s=>s.id));
-  const exps=spExp().filter(e=>!e._priv&&!e.deleted&&ids.has(e.siteId)&&(e.date||'')<=to);
+  const exps=conPaySplit(spExp()).filter(e=>!e._priv&&!e.deleted&&ids.has(e.siteId)&&(e.date||'')<=to);
   const apr=new Set(),aprCon=new Map();
   for(const c of (typeof CT!=='undefined'?CT.rows:[])||[])if(c.status==='approved'&&ids.has(c.site_id)&&((c.data||{}).date||'')<=to){apr.add(c.site_id+'|'+accN(c.contractor)+'|'+ctItem(c))}
   const sitemsOf=new Map(),sitems=(site,name)=>{const k=site+'|'+accN(name);if(!sitemsOf.has(k)){const E=typeof accSup==='function'?accSup(name,{ids:new Set([site]),to}):null;sitemsOf.set(k,E?E.sitems:new Set())}return sitemsOf.get(k)};
@@ -5858,7 +5861,7 @@ function spContractor(){
   const certs=(typeof CT!=='undefined'?CT.rows:[]).filter(c=>ids.has(c.site_id)&&accN(c.contractor)===k&&((c.data||{}).date||'')<=to);
   const keys=new Set(R.map(x=>x.c.site_id+'|'+ctItem(x.c)));
   const pend=certs.filter(c=>c.status!=='approved'&&!R.some(x=>ctKey(x.c)===ctKey(c)&&x.c.no>c.no));
-  const exps=spExp().filter(e=>!e._priv&&ids.has(e.siteId)&&(e.date||'')<=to&&e.contractor&&accN(e.contractor)===k);
+  const exps=conPaySplit(spExp()).filter(e=>!e._priv&&ids.has(e.siteId)&&(e.date||'')<=to&&e.contractor&&accN(e.contractor)===k);
   const onCert=exps.filter(e=>keys.has(e.siteId+'|'+String(e.item||'').trim())),other0=exps.filter(e=>!keys.has(e.siteId+'|'+String(e.item||'').trim()));
   /* «مقاول ومورد»: دفعات التوريد محسوبة في كشف المورد */
   const SE=conKind(nm)==='both'&&typeof accSup==='function'?accSup(nm,{ids,to,exps:spExp().filter(e=>!e._priv)}):null,supIds=new Set(SE?SE.allPays.map(e=>e.id):[]);
@@ -6041,7 +6044,7 @@ async function spAliasSave(from,to){
 /* ================= الأكواد وتوحيد الأسماء (الدفعة ب) =================
    adc_codes على السيرفر: C-001 مقاول، S-001 مورد، PL بند عام، PL-01 بند، PL-01-01 خامة رئيسية، PL-01-01-01 خامة فرعية.
    الكود بيتعمل مرة واحدة ويفضل ثابت. الأكواد بتشتغل بعد ما المدير يضغط «عمل الأكواد» (app_settings codes_on=1). */
-const PAY_ITEM='دفعة مورد تحت الحساب';
+const PAY_ITEM='دفعة مورد تحت الحساب',PAY_CON='دفعة مقاول تحت الحساب',PAY_CADV='مقدم للمقاول',isPay=n=>n===PAY_ITEM||n===PAY_CON;
 const CD={rows:[],on:false,loaded:false,_ld:null,missing:false,by:new Map(),byCode:new Map(),autoSig:'',autoBusy:false,dupOk:{},msg:null,busy:false};
 const LS_CD='adc_codes_v1';
 /* نفس ar_norm في SQL بالظبط */
@@ -6133,7 +6136,7 @@ function cdSimilar(a,b){if(nmNumsDiff(a,b))return false;const x=cdCmp(a),y=cdCmp
   if(x.length>=5&&y.length>=5)return cdLev(x,y)<=(Math.min(x.length,y.length)>=8?2:1);return false}
 /* كل الأسماء المستخدمة: القوائم + المصروفات + المخزن + المستخلصات + العهد، مع عدد الحركات والمبلغ والمواقع */
 function cdUsage(kind){
-  const M=new Map(),add=(n,amt,site,src,reg,by)=>{n=String(n||'').trim();if(!n||n===REV_ITEM||n===PAY_ITEM)return;let x=M.get(n);if(!x)M.set(n,x={name:n,n:0,amt:0,sites:new Set(),src:new Set(),reg:false,by:new Set(),kinds:new Set()});if(amt!=null){x.n++;x.amt+=+amt||0}if(site)x.sites.add(site);if(src)x.src.add(src);if(reg)x.reg=true;if(by)x.by.add(by);return x};
+  const M=new Map(),add=(n,amt,site,src,reg,by)=>{n=String(n||'').trim();if(!n||n===REV_ITEM||isPay(n))return;let x=M.get(n);if(!x)M.set(n,x={name:n,n:0,amt:0,sites:new Set(),src:new Set(),reg:false,by:new Set(),kinds:new Set()});if(amt!=null){x.n++;x.amt+=+amt||0}if(site)x.sites.add(site);if(src)x.src.add(src);if(reg)x.reg=true;if(by)x.by.add(by);return x};
   const nameOf=id=>id?(S.names&&S.names[id])||'':'';
   if(kind==='con'){
     for(const r of S.cons||[])if(r&&!r.hidden&&r.name){const x=add(r.name,null,null,null,true,(r._p||'')===''?'المدير':nameOf(String(r._p||'').split('/')[1]));if(x)x.kinds.add(r.kind||'contractor')}
@@ -6204,7 +6207,7 @@ const cdMatUse=id=>{const m=typeof soMovesOf==='function'?soMovesOf(id):{ins:[],
 function cdMatSuggest(main){if(typeof SO==='undefined'||!SO.d)return '';const ids=new Set([main.id,...(SO.d.items||[]).filter(i=>i.parent===main.id).map(i=>i.id)]),c=new Map();
   for(const m of SO.d.moves||[])if(!m.deleted&&m.kind==='in'&&ids.has((m.data||{}).item)&&(m.data||{}).sitem){const s=m.data.sitem.trim();c.set(s,(c.get(s)||0)+1)}
   return [...c.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||''}
-const cdSupplyItems=()=>regNames('items').filter(x=>x.reg&&x.name!==REV_ITEM&&x.name!==PAY_ITEM).map(x=>x.name);
+const cdSupplyItems=()=>regNames('items').filter(x=>x.reg&&x.name!==REV_ITEM&&!isPay(x.name)).map(x=>x.name);
 let CDTM={k:null,v:null,at:0};
 function cdTabs(){const k=[S.items,S.cons,S.exp,typeof SO!=='undefined'&&SO.d?SO.d.items:null,typeof SO!=='undefined'&&SO.d?SO.d.moves:null,CD.rows,CD.dupOk];if(CDTM.v&&Date.now()-CDTM.at<5000&&CDTM.k.every((x,i)=>x===k[i]))return CDTM.v;CDTM={k,v:cdTabs0(),at:Date.now()};return CDTM.v}
 function cdTabs0(){
@@ -6231,7 +6234,7 @@ function cdMatCard(g,gi){
   <div class="df"><button class="primary" type="button" data-cd="matmerge" data-k="${k}" ${CDP.busy?'disabled':''}>ادمج في «${esc((g.find(i=>i.id===sel)||g[0]).name)}»</button><button class="ghost" type="button" data-cd="dupok" data-k="${k}">مختلفة — اتركها</button></div></div>`;
 }
 function cdGrpTab(){
-  const G=cdGroups(),its=cdItemRegs().filter(x=>x.name!==REV_ITEM&&x.name!==PAY_ITEM),un=its.filter(x=>!cdGroupOf(x.name)),gn=igNames(typeof igMyPf==='function'?igMyPf():'');
+  const G=cdGroups(),its=cdItemRegs().filter(x=>x.name!==REV_ITEM&&!isPay(x.name)),un=its.filter(x=>!cdGroupOf(x.name)),gn=igNames(typeof igMyPf==='function'?igMyPf():'');
   const abbr=G.map(g=>{const c=cdG(g.name),sg=cdSuggest(g.name),w=CDP.want[arNorm(g.name)]??(sg?sg.c:''),n=its.filter(x=>arNorm(cdGroupOf(x.name))===arNorm(g.name)).length;
     return `<tr><td class="tl"><b>${esc(g.name)}</b></td><td class="num">${n}</td><td>${c?cdTag(c)+' <span class="note">ثابت</span>':`<input class="cd-abbr" data-cdwant="${esc(arNorm(g.name))}" value="${esc(w)}" maxlength="3" dir="ltr" style="width:70px;text-transform:uppercase" aria-label="الاختصار">${sg?` <span class="note">${esc(sg.en)}</span>`:' <span class="note">اكتب حرفين أو ثلاثة بالإنجليزي</span>'}${w&&cdTaken(w)?' <span class="msg err">مستخدم</span>':''}`}</td></tr>`}).join('');
   return `<div class="card"><div class="sec-h">1) كل بند تحت بنده العام</div><p class="note">قبل عمل الأكواد: ضع كل بند تحت بنده العام — يُبنى الكود من مكانه ويبقى ثابتًا بعد ذلك. البند الذي يبقى من دون بند عام يأخذ كود GN.</p>
@@ -6259,7 +6262,7 @@ function cdLinkTab(){
 CDP.topen=CDP.topen||new Set();CDP.tq=CDP.tq||'';CDP.mv=CDP.mv||null;
 const cdtCanMat=()=>APPU.owner||(typeof myRole==='function'&&myRole()==='user');
 function cdtData(){
-  const pf=igMyPf(),items=regNames('items').filter(x=>x.reg&&x.name!==REV_ITEM&&x.name!==PAY_ITEM).map(x=>x.name);
+  const pf=igMyPf(),items=regNames('items').filter(x=>x.reg&&x.name!==REV_ITEM&&!isPay(x.name)).map(x=>x.name);
   const G=igNames(pf),by=new Map(G.map(g=>[regNormK(g),{name:g,items:[]}])),free=[];
   for(const n of items){const g=igOf(n,pf);if(g){const k=regNormK(g);if(!by.has(k))by.set(k,{name:g,items:[]});by.get(k).items.push(n)}else free.push(n)}
   const its=typeof SO!=='undefined'&&SO.d?(SO.d.items||[]).filter(i=>!i.deleted):[],mains=its.filter(i=>!i.parent).sort(soByName);
@@ -6556,7 +6559,7 @@ function accSupAll(o){o=o||{};const invs=accInvs(o),crs=accCrs(o),exps=o.exps||a
   return [...names.values()].map(v=>{const oo={...o,invs,crs,exps};if(o.perSite)oo.ids=new Set([v.site]);const r=accSup(v.name,oo);return r&&{...r,name:v.name,site:o.perSite?v.site:''}}).filter(Boolean);
 }
 /* مدفوع المقاول على بند في موقع (نفس الاسم بعد الدمج، نفس البند) حتى تاريخ */
-function accConPaid(site,con,item,to,exps){const k=accN(con),it=String(item||'').trim();return r2((exps||accExps()).filter(e=>e.siteId===site&&e.contractor&&accN(e.contractor)===k&&String(e.item||'').trim()===it&&(!to||(e.date||'')<=to)).reduce((a,e)=>a+amt(e),0))}
+function accConPaid(site,con,item,to,exps,xc){const k=accN(con),it=String(item||'').trim(),mine=(exps||accExps()).filter(e=>e.siteId===site&&e.contractor&&accN(e.contractor)===k);return r2((mine.some(e=>e.item===PAY_CON)?conPaySplit(mine,xc):mine).filter(e=>String(e.item||'').trim()===it&&(!to||(e.date||'')<=to)).reduce((a,e)=>a+amt(e),0))}
 /* المقاولين: آخر مستخلص معتمد لكل (موقع + مقاول + بند). o: {ids, name, to} */
 function accConRows(o){o=o||{};if(typeof CT==='undefined')return [];const g=new Map(),k=o.name?accN(o.name):'';
   for(const c of (CT.rows||[]).filter(c=>c.status==='approved'&&accIn(o,c.site_id,(c.data||{}).date)&&(!k||accN(c.contractor)===k))){const kk=ctKey(c),p=g.get(kk);if(!p||c.no>p.no)g.set(kk,c)}
@@ -6564,7 +6567,7 @@ function accConRows(o){o=o||{};if(typeof CT==='undefined')return [];const g=new 
 }
 /* ================= حساب المورد من فواتير المخزن + «مقاول ومورد» + «دفعة مورد تحت الحساب» ================= */
 /* دفعة على جانب المورد؟ — المورد بس: كل دفعاته. مقاول ومورد: دفعة تحت الحساب، أو على بند من بنود توريد فواتيره، أو بند فيه «توريد» */
-function supPaySide(e,name,sitems){const k=conKind(name);if(e.item===PAY_ITEM||k!=='both')return 'sup';
+function supPaySide(e,name,sitems){const k=conKind(name);if(e.item===PAY_CON)return 'con';if(e.item===PAY_ITEM||k!=='both')return 'sup';
   const it=soNorm(e.item||'');if(sitems.has(it)||/توريد/.test(e.item||''))return 'sup';
   if(typeof CT!=='undefined'&&(CT.rows||[]).some(c=>c.status==='approved'&&c.contractor===name&&soNorm((c.data||{}).item||'')===it))return 'con';return 'none'}
 /* site: موقع واحد أو كل المواقع الظاهرة */
@@ -6600,7 +6603,23 @@ function supStoreCard(name){
    الفواتير المتبقية بترتيب التاريخ، والزيادة «مقدم للمورد». */
 const PAY_ADV='مقدم للمورد';
 const PAYM={};
-function payAlloc(exps){
+function payAlloc(exps){return conPaySplit(payAllocS(exps))}
+/* 25/12 «دفعة مقاول تحت الحساب»: تُوزَّع على مستخلصاته المعتمدة في الموقع (الأقدم أولًا) حتى المستحق بعد الخصومات والتأمين،
+   والباقي «مقدم للمقاول». xc = مستخلص يُحسب الآن ولم يُعتمد بعد (حتى يظهر له نصيبه). الحركة نفسها لا تتغير. */
+const CSPM={};
+function conPaySplit(exps,xc){if(typeof CT==='undefined'||!exps.some(e=>e.item===PAY_CON))return exps;
+  const al=typeof SP!=='undefined'?SP.alias:null;if(!xc&&CSPM.exps===exps&&CSPM.n===exps.length&&CSPM.ct===CT.rows&&CSPM.al===al&&Date.now()-CSPM.at<3000)return CSPM.out;
+  const out=[],grp=new Map(),dir=new Map(),K=(site,n)=>site+'|'+accN(n);
+  for(const e of exps){if(e.item===PAY_CON&&e.contractor){const k=K(e.siteId,e.contractor);if(!grp.has(k))grp.set(k,[]);grp.get(k).push(e)}else{out.push(e);if(e.contractor&&e.item){const k=K(e.siteId,e.contractor)+'|'+String(e.item).trim();dir.set(k,r2((dir.get(k)||0)+amt(e)))}}}
+  const cs=new Map();for(const c of [...(CT.rows||[]).filter(c=>c.status==='approved'),...(xc&&!(CT.rows||[]).some(c=>c.id===xc.id&&c.status==='approved')?[xc]:[])]){const k=K(c.site_id,c.contractor);if(!grp.has(k))continue;if(!cs.has(k))cs.set(k,new Map());const m=cs.get(k),it=ctItem(c),d=(c.data||{}).date||'',o=m.get(it);if(!o)m.set(it,{it,c,first:d});else{if(d<o.first)o.first=d;if(c===xc||(o.c!==xc&&(c.no||0)>(o.c.no||0)))o.c=c}}
+  for(const [k,P] of grp){const order=[...(cs.get(k)||new Map()).values()].map(o=>({it:o.it,first:o.first,left:r2(ctAfter(o.c)-(dir.get(k+'|'+o.it)||0))})).sort((a,b)=>a.first.localeCompare(b.first)||a.it.localeCompare(b.it,'ar'));
+    for(const e of P.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.created||0)-(b.created||0))){let rest=amt(e),i=0;
+      for(const b of order){if(rest<=0.004)break;if(b.left<=0.004)continue;const t=r2(Math.min(rest,b.left));b.left=r2(b.left-t);rest=r2(rest-t);out.push({...e,id:e.id+'#'+(i++),item:b.it,amount:t,_alloc:e.id,notes:(e.notes?e.notes+' — ':'')+'جزء من «'+PAY_CON+'»'})}
+      if(rest>0.004)out.push({...e,id:e.id+'#adv',item:PAY_CADV,amount:rest,_alloc:e.id})}}
+  if(!xc)Object.assign(CSPM,{exps,n:exps.length,ct:CT.rows,al,at:Date.now(),out});return out}
+/* المستحق للمقاول بعد الخصومات والتأمين، من غير حساب المدفوع (حتى لا يستدعي التوزيع نفسه) */
+function ctAfter(c){const o=CT._np;CT._np=true;try{return ctCalc(c).after}catch(e){return 0}finally{CT._np=o}}
+function payAllocS(exps){
   if(typeof SO==='undefined'||!SO.d||!exps.some(e=>e.item===PAY_ITEM))return exps;
   if(PAYM.exps===exps&&PAYM.n===exps.length&&PAYM.mv===SO.d.moves&&PAYM.al===SP.alias&&Date.now()-PAYM.at<3000)return PAYM.out;
   const res=payAlloc0(exps);Object.assign(PAYM,{exps,n:exps.length,mv:SO.d.moves,al:SP.alias,at:Date.now(),out:res});return res;
@@ -6968,7 +6987,7 @@ async function syncNow(){
 }
 function statusRender(){
   const hs=$('#hdrSync');if(hs){hs.hidden=OFF||!!SEC.locked||!S.roleKnown;hs.onclick=syncNow}
-  const hl=$('#hdrLock');if(hl){hl.hidden=!!SEC.locked||(OFF&&!SEC.user);hl.onclick=lockNow;if(APP)hl.innerHTML='<span aria-hidden="true">⏻</span> '+(appBioCfg()?'قفل':'خروج')}
+  const hl=$('#hdrLock');if(hl){hl.hidden=!!SEC.locked||(OFF&&!SEC.user);hl.onclick=lockNow;if(APP)hl.innerHTML='<span aria-hidden="true" class="x-ic">×</span> '+(appBioCfg()?'قفل':'خروج')}
   const el=$('#status'),t=$('#statusText');const n=S.pending.filter(p=>p.col!=='log').length;
   let cls='off',txt='';
   if(OFF){txt=(SEC.user?'المستخدم: '+SEC.user.name+(SEC.user.role==='admin'?' (رئيسي)':'')+' · ':'')+'نسخة الكمبيوتر · آخر تحديث: '+(S.baseAt?stamp(S.baseAt):'لم يتم بعد');if(n)txt+=' · '+n+' تعديل جديد غير مرفوع'}
@@ -7580,7 +7599,7 @@ function entryWarn(siteId,rec,old){
   const con=String(rec.contractor||'').trim(),it=String(rec.item||'').trim();
   const dup=(S.exp||[]).filter(e=>!e.deleted&&e.siteId===siteId&&(!old||e.id!==old.id)&&Math.abs(amt(e)-(+rec.amount))<0.005&&String(e.contractor||'').trim()===con&&e.date&&dd(e.date,rec.date)<=3);
   if(dup.length){const e=dup[0];keys.push('d'+e.id);W.push(`ممكن تكون مكررة: يوجد مصروف بنفس المبلغ (${fmt(amt(e))})${con?' لـ'+esc(con):''} بتاريخ ${esc(e.date)}${e.item?' على بند '+esc(e.item):''}${e.notes?' — '+esc(e.notes):''}${dup.length>1?' (و'+(dup.length-1)+' غيره)':''}.`)}
-  if(con&&it&&it!==PAY_ITEM&&typeof CT!=='undefined'&&CT.loaded&&typeof conKind==='function'){
+  if(con&&it&&!isPay(it)&&typeof CT!=='undefined'&&CT.loaded&&typeof conKind==='function'){
     const k=conKind(con),apr=(CT.rows||[]).filter(c=>c.site_id===siteId&&c.status==='approved'&&accN(c.contractor)===accN(con));
     let side='con';if(k==='supplier')side='sup';else if(k==='both'&&typeof supPaySide==='function'&&typeof accSup==='function'){const E=accSup(con,{ids:new Set([siteId])});side=supPaySide({item:it},con,E?E.sitems:new Set())}
     if(side==='con'&&apr.length&&!apr.some(c=>ctItem(c)===it)){const its=[...new Set(apr.map(ctItem))];keys.push('c'+it);W.push(`${esc(con)} له مستخلصات معتمدة في هذا الموقع على: ${its.map(esc).join('، ')} — وليس على «${esc(it)}». الدفعة هتظهر في كشفه «غير محسوبة» لحد ما يُعتمد مستخلص على هذا البند. تأكد من البند.`)}
@@ -7621,6 +7640,7 @@ function bindSite(site){
     if(!(amount>0)){msg.className='msg err';msg.textContent='أدخل مبلغًا أكبر من صفر.';return}
     const miss=[];if(!rec.date)miss.push('التاريخ');if(kind==='exp'&&!rec.contractor&&!(old&&old.custodyId)&&!(APP&&itNameOpt(rec.item)))miss.push(APP&&(rec.item===PAY_ITEM||itNeedSup(rec.item))?'المورد':'المقاول');if(kind==='exp'&&!rec.item)miss.push('البند');if(kind==='exp'&&$('#e_boq')&&!rec.boq)miss.push('بند المقايسة');if(!rec.notes)miss.push('البيان');dueRead('e',rec,miss);
     if(miss.length){msg.className='msg err';msg.textContent='يجب أن تكتب: '+miss.join('، ')+'.';const first={'التاريخ':'#e_date','المقاول':'#e_contractor','المورد':'#e_contractor','البند':'#e_item','بند المقايسة':'#e_boq','البيان':'#e_notes','تاريخ الاستحقاق':'#e_due'}[miss[0]];if(first==='#e_contractor'&&$('#e_contractor').value==='__new')$('#e_contractor_new').focus();const el=$(first);if(el)el.focus();return}
+    if(kind==='exp'&&APP&&rec.item===PAY_CON&&conKind(rec.contractor)==='supplier'){msg.className='msg err';msg.textContent='«'+PAY_CON+'» لمقاول (أو مقاول ومورد). هذا الاسم مسجّل كمورد، فاختر «'+PAY_ITEM+'».';return}
     if(kind==='exp'&&APP&&rec.item===PAY_ITEM&&!conIsSup(rec.contractor)){msg.className='msg err';msg.textContent='«'+PAY_ITEM+'» لمورد مسجّل كمورد (أو مقاول ومورد) فقط. اختر المورد.';return}
     let itfx=null;if(kind==='exp'&&APP){itfx=itFixCheck('e_item',site.id);if(itfx&&itfx.err){msg.className='msg err';msg.textContent=itfx.err;const el=$(itfx.focus);if(el)el.focus();return}
       const sw=simWarn([['e_contractor','contractors'],['e_item','items']]);if(sw&&S.simOk!==sw.key){msg.className='msg';msg.innerHTML=simBox(sw,'entryForm');return}}
@@ -7882,6 +7902,7 @@ function bindJournal(){
     if(type==='exp'){rec.contractor=regValue('j_contractor','contractors');rec.item=regValue('j_item','items');const bq=$('#j_boq');if(bq)rec.boq=bq.value}
     const miss=[];if(!site)miss.push('الموقع');if(!(amount>0))miss.push('المبلغ');if(!rec.date)miss.push('التاريخ');if(!rec.notes)miss.push('البيان');if(type==='exp'&&!rec.item)miss.push('البند');if(type==='exp'&&$('#j_boq')&&!rec.boq)miss.push('بند المقايسة');if(type==='exp'&&!rec.contractor&&!(APP&&itNameOpt(rec.item,site)))miss.push(APP&&(rec.item===PAY_ITEM||itNeedSup(rec.item))?'المورد':'المقاول');dueRead('j',rec,miss);
     if(miss.length){msg.className='msg err';msg.textContent='يجب أن تكتب: '+miss.join('، ')+'.';const el=$({'الموقع':'#j_site','المبلغ':'#j_amount','التاريخ':'#j_date','البيان':'#j_notes','البند':'#j_item','المقاول':'#j_contractor','المورد':'#j_contractor','تاريخ الاستحقاق':'#j_due'}[miss[0]]);if(el)el.focus();return}
+    if(type==='exp'&&APP&&rec.item===PAY_CON&&conKind(rec.contractor)==='supplier'){msg.className='msg err';msg.textContent='«'+PAY_CON+'» لمقاول (أو مقاول ومورد). هذا الاسم مسجّل كمورد، فاختر «'+PAY_ITEM+'».';return}
     if(type==='exp'&&APP&&rec.item===PAY_ITEM&&!conIsSup(rec.contractor)){msg.className='msg err';msg.textContent='«'+PAY_ITEM+'» لمورد مسجّل كمورد (أو مقاول ومورد) فقط. اختر المورد.';return}
     let itfx=null;if(type==='exp'&&APP){itfx=itFixCheck('j_item',site);if(itfx&&itfx.err){msg.className='msg err';msg.textContent=itfx.err;const el=$(itfx.focus);if(el)el.focus();return}
       const sw=simWarn([['j_contractor','contractors'],['j_item','items']]);if(sw&&S.simOk!==sw.key){msg.className='msg';msg.innerHTML=simBox(sw,'jForm');return}}
@@ -8767,7 +8788,7 @@ S.itKind=S.itKind||'';
 /* كارت «حدّد نوع البنود»: البنود اللي مالهاش نوع، والتطبيق بيقترح */
 function itTypeCard(){
   if(!APP||!canReg())return '';
-  const list=regMine('items').filter(x=>x.reg&&x.name!==REV_ITEM&&x.name!==PAY_ITEM&&!(typeof accIsPriv==='function'&&typeof isAcct==='function'&&isAcct()&&accIsPriv(x.name)));
+  const list=regMine('items').filter(x=>x.reg&&x.name!==REV_ITEM&&!isPay(x.name)&&!(typeof accIsPriv==='function'&&typeof isAcct==='function'&&isAcct()&&accIsPriv(x.name)));
   const un=list.filter(x=>!itType(x.name)),ed=un.filter(x=>{const r=itRec(x.name);return r&&canEditRec(r)});
   if(!un.length&&!S.itOpen)return '';
   const m=S.itMsg;S.itMsg=null;const G=new Map(ed.map(x=>[x.name,itGuess(x.name)])),sug=ed.filter(x=>G.get(x.name).t);
@@ -8961,7 +8982,7 @@ function igRenameItem(oldN,newN){for(const g of (S.items||[]).filter(r=>r&&r.kin
 function regNames(col){
   const set=new Map();
   for(const r of regRecs(col))if(r.name&&!r.hidden)set.set(r.name.trim(),true);
-  for(const e of S.exp){if(e._priv)continue;const v=(e[REG[col].field]||'').trim();if(v&&!set.has(v)&&!(col==='items'&&(v===REV_ITEM||(typeof PAY_ITEM!=='undefined'&&v===PAY_ITEM))))set.set(v,false)}
+  for(const e of S.exp){if(e._priv)continue;const v=(e[REG[col].field]||'').trim();if(v&&!set.has(v)&&!(col==='items'&&(v===REV_ITEM||isPay(v))))set.set(v,false)}
   let out=[...set.entries()].map(([name,reg])=>({name,reg}));
   if(col==='items'&&typeof accHidePriv==='function'&&accHidePriv())out=out.filter(x=>!accIsPriv(x.name));
   return out.sort((a,b)=>a.name.localeCompare(b.name,'ar'));
@@ -8997,7 +9018,7 @@ document.addEventListener('click',ev=>{const u=ev.target.closest('[data-simuse]'
 /* البند لازم يبقى له نوع وبند عام (للي يقدر يحددهم: المدير وصاحب الموقع) — بيظهر تحت خانة البند */
 S.itFix=S.itFix||{};
 const itFixSite=id=>id.startsWith('j_')?(((document.getElementById('j_site')||{}).value)||''):S.sel;
-function itFixNeed(name,siteId,isNew){if(!APP||(!name&&!isNew)||name===PAY_ITEM||name===REV_ITEM)return null;const site=S.sites.find(s=>s.id===siteId);if(!site||!regCanNew(siteId))return null;
+function itFixNeed(name,siteId,isNew){if(!APP||(!name&&!isNew)||isPay(name)||name===REV_ITEM)return null;const site=S.sites.find(s=>s.id===siteId);if(!site||!regCanNew(siteId))return null;
   const r=name?itRec(name):null;isNew=isNew||!r;const needT=isNew||(!itType(name)&&!!r&&canEditRec(r));
   const pf=igPfOfSite(siteId),sp=igSplit(pf),gs=sp.off||sp.boq?[]:igNames(pf),needG=gs.length>0&&(isNew||!igOf(name,pf));
   return needT||needG?{needT,needG,gs,site,isNew}:null}
@@ -9013,7 +9034,7 @@ function itFixCheck(id,siteId){const sel=document.getElementById(id);if(!sel)ret
   return {id,t,g,name,site:need.site}}
 /* 23/12: كل البنود اللي ناقصها نوع/بند عام في الموقع — تتصنّف مرة واحدة */
 S.itc=S.itc||{};
-function itClassList(site){const m=new Map();for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv||!e.item||e.item===PAY_ITEM||e.item===REV_ITEM)continue;const o=m.get(e.item)||{n:0,v:0};o.n++;o.v=r2(o.v+amt(e));m.set(e.item,o)}
+function itClassList(site){const m=new Map();for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv||!e.item||isPay(e.item)||e.item===REV_ITEM)continue;const o=m.get(e.item)||{n:0,v:0};o.n++;o.v=r2(o.v+amt(e));m.set(e.item,o)}
   return [...m.entries()].map(([name,o])=>({name,...o,need:itFixNeed(name,site.id,false)})).filter(x=>x.need).sort((a,b)=>b.v-a.v)}
 function itClassCard(site){if(!APP||!regCanNew(site.id))return '';const L=itClassList(site);if(!L.length)return '';const open=S.itcOpen===site.id,pf=igPfOfSite(site.id),v=(n,k)=>S.itc[n+'|'+k]||'';
   return `<div class="card due-card" id="itClass"><div class="row" style="justify-content:space-between;align-items:center"><div class="sec-h" style="margin:0">بنود ينقصها تصنيف (${L.length})</div><button type="button" class="${open?'ghost':'primary'}" data-itc="tog" data-id="${esc(site.id)}">${open?'إخفاء':'صنّفها دفعة واحدة'}</button></div><p class="note">هذه البنود عليها مصروفات في الموقع وليس لها نوع أو بند عام، فتظهر «من غير نوع» في مستخلص المالك ولا تُجمَّع بشكل صحيح في الملخص.</p>
@@ -9028,7 +9049,7 @@ function regSelect(id,col,cls){
   const seen=new Set(),list=regNames(col).filter(x=>x.reg).filter(x=>{const k=regNormK(x.name);if(seen.has(k))return false;seen.add(k);return true}),R=REG[col];
   const opt=x=>{const c=cdTxt(x.name,col==='items'?'item':'con');return `<option value="${esc(x.name)}">${esc(x.name)}${c?' · '+esc(c):''}</option>`};
   const sup=col==='contractors'?list.filter(x=>conIsSup(x.name)):[],con=col==='contractors'?list.filter(x=>conIsCon(x.name)):list;
-  return `<select id="${id}" ${cls?`class="${cls}"`:''}><option value="">اختر ${R.one==='بند'?'البند':'المقاول / المورد'}</option>${APP&&col==='items'&&list.some(x=>itType(x.name))?[...IT_TYPES,['','بدون نوع']].map(([t,l])=>{const g=list.filter(x=>itType(x.name)===t);return g.length?`<optgroup label="${l}">${g.map(opt).join('')}</optgroup>`:''}).join(''):sup.length?`<optgroup label="مقاولين باطن">${con.map(opt).join('')}</optgroup><optgroup label="موردين">${sup.map(opt).join('')}</optgroup>`:con.map(opt).join('')}${APP&&col==='items'&&typeof PAY_ITEM!=='undefined'?`<optgroup label="دفعات"><option value="${esc(PAY_ITEM)}">💳 ${esc(PAY_ITEM)} (توزَّع على بنود فواتيره)</option></optgroup>`:''}${canReg()?`<option value="__new">+ ${R.one} جديد…</option>`:''}</select>
+  return `<select id="${id}" ${cls?`class="${cls}"`:''}><option value="">اختر ${R.one==='بند'?'البند':'المقاول / المورد'}</option>${APP&&col==='items'&&list.some(x=>itType(x.name))?[...IT_TYPES,['','بدون نوع']].map(([t,l])=>{const g=list.filter(x=>itType(x.name)===t);return g.length?`<optgroup label="${l}">${g.map(opt).join('')}</optgroup>`:''}).join(''):sup.length?`<optgroup label="مقاولين باطن">${con.map(opt).join('')}</optgroup><optgroup label="موردين">${sup.map(opt).join('')}</optgroup>`:con.map(opt).join('')}${APP&&col==='items'&&typeof PAY_ITEM!=='undefined'?`<optgroup label="دفعات"><option value="${esc(PAY_ITEM)}">💳 ${esc(PAY_ITEM)} (توزَّع على بنود فواتيره)</option><option value="${esc(PAY_CON)}">💳 ${esc(PAY_CON)} (توزَّع على مستخلصاته)</option></optgroup>`:''}${canReg()?`<option value="__new">+ ${R.one} جديد…</option>`:''}</select>
   <input id="${id}_new" class="reg-new" hidden maxlength="100" placeholder="اسم ال${R.one} الجديد">${APP&&col==='items'?`<div class="it-fix" id="${id}_fix" hidden></div>`:''}`;
 }
 function bindRegSelect(id,col){
@@ -9357,8 +9378,11 @@ function buildImport(){
   const seen=new Set();const out=[];let fileTot=0,mEmpty=0;
   const revOK=I.kind!=='dep'&&revCan(site);if(!revCan(site)||I.kind!=='dep')I.fill=false;I.revOK=revOK;
   const NEW=new Map();const known={contractors:regNames('contractors').filter(x=>x.reg).map(x=>x.name),items:regNames('items').filter(x=>x.reg).map(x=>x.name)};
-  const impName=(col,v)=>{if(!v)return '';if(col==='items'&&APP&&typeof PAY_ITEM!=='undefined'&&regNormK(v)===regNormK(PAY_ITEM))return PAY_ITEM;const hit=known[col].find(n=>regNormK(n)===regNormK(v));if(hit)return hit;const k=col+':'+v;let x=NEW.get(k);if(!x)NEW.set(k,x={col,name:v,n:0,sim:impSim(known[col],v)});x.n++;
+  const impName=(col,v)=>{if(!v)return '';if(col==='items'&&APP&&typeof PAY_ITEM!=='undefined'&&regNormK(v)===regNormK(PAY_ITEM))return PAY_ITEM;if(col==='items'&&APP&&regNormK(v)===regNormK(PAY_CON))return PAY_CON;const hit=known[col].find(n=>regNormK(n)===regNormK(v));if(hit)return hit;const k=col+':'+v;let x=NEW.get(k);if(!x)NEW.set(k,x={col,name:v,n:0,sim:impSim(known[col],v)});x.n++;
     const d=(I.nm||{})[k];if(d&&d.startsWith('use:'))return d.slice(4);return v};
+  /* بند مسجّل من غير نوع: يظهر في نفس الجدول لتحديد نوعه */
+  const exT=n=>{if(!APP||!n||isPay(n)||n===REV_ITEM||itType(n)||ocIsCo(site,n)||ocNpSet(site).has(regNormK(n)))return;const r=itRec(n);if(!r||!canEditRec(r))return;const k='items:'+n;let x=NEW.get(k);if(!x)NEW.set(k,x={col:'items',name:n,n:0,sim:'',ex:true,gOk:!!igOf(n,igPfOfSite(site))});x.n++};
+  const nT=n=>{const k='items:'+n,x=NEW.get(k);return APP&&x&&(x.ex||(I.nm||{})[k]==='new')?(I.nt||{})[k]||'':''};
   rows.forEach((row,i)=>{
     const g=k=>m[k]!==undefined&&m[k]!==''?row[m[k]]:'';
     if(!row.some(c=>String(c??'').trim()!==''))return;
@@ -9384,9 +9408,12 @@ function buildImport(){
     if(kind==='exp'&&!rec.item&&rec.contractor)rec.item=defItemOf(rec.contractor);
     if(rec.method==='deferred'&&!rec.due)errs.push('تاريخ الاستحقاق');
     if(kind==='exp'&&bqOn(site)&&!rec.boq)errs.push(bqRaw?'بند المقايسة (مش معروف: '+bqRaw+')':'بند المقايسة');
-    if(kind==='exp'){for(const [k,l] of [['item','البند'],['contractor',APP&&rec.item&&itNeedSup(rec.item)?'المورد':'المقاول']])if(!rec[k]&&!(k==='contractor'&&APP&&itNameOpt(rec.item,rec.siteId))){if(I.fill)rec[k]=fillTxt;else errs.push(l)}}
+    if(kind==='exp')exT(rec.item);
+    const nt=kind==='exp'?nT(rec.item):'',supI=/توريد/.test(rec.item||''),nOpt=nt?nt==='co'||((nt==='np'||nt==='srv')&&!supI):APP&&itNameOpt(rec.item,rec.siteId);
+    if(kind==='exp'){for(const [k,l] of [['item','البند'],['contractor',APP&&rec.item&&(nt==='sup'||itNeedSup(rec.item))?'المورد':'المقاول']])if(!rec[k]&&!(k==='contractor'&&nOpt)){if(I.fill)rec[k]=fillTxt;else errs.push(l)}}
     /* «دفعة مورد تحت الحساب»: لازم اسم مسجّل كمورد (أو مقاول ومورد)، أو اسم جديد هيتسجّل كمورد */
     if(kind==='exp'&&APP&&typeof PAY_ITEM!=='undefined'&&rec.item===PAY_ITEM&&rec.contractor&&!conIsSup(rec.contractor)&&!(I.nm&&I.nm['contractors:'+rec.contractor]==='new'&&(I.nk||{})['contractors:'+rec.contractor]==='supplier'))errs.push('مورد مسجّل كمورد للدفعة');
+    if(kind==='exp'&&APP&&rec.item===PAY_CON&&rec.contractor&&(conKind(rec.contractor)==='supplier'||(I.nm&&I.nm['contractors:'+rec.contractor]==='new'&&(I.nk||{})['contractors:'+rec.contractor]==='supplier')))errs.push('مقاول للدفعة (الاسم مسجّل كمورد)');
     let st=errs.length?'err':'ok';
     if(kind==='exp'&&amount>0&&(errs.length||defer)){
       if(revOK){rec.review={hold:true,why:defer&&!errs.length?'defer':'file',miss:errs.slice(),item:rec.item||'',contractor:rec.contractor||'',tmpDate:!rec.date};
@@ -9400,9 +9427,20 @@ function buildImport(){
     out.push({line:I.headerRow+2+i,kind,rec,errs,st});
   });
   I.list=out;I.fileTot=Math.round(fileTot*100)/100;I.mEmpty=mEmpty;I.newNames=[...NEW.values()];
-  I.nm=I.nm||{};let more=false;for(const x of I.newNames){const k=x.col+':'+x.name;if(!I.nm[k]){I.nm[k]=x.sim?'use:'+x.sim:canReg()?'new':'pend';if(x.sim)more=true}}
+  I.nm=I.nm||{};I.nt=I.nt||{};I.ng=I.ng||{};let more=false;const GR=I.newNames.some(x=>x.col==='items')&&APP?impGrps(site):[];
+  for(const x of I.newNames){const k=x.col+':'+x.name;if(!I.nm[k]){const use=x.sim&&(x.col!=='items'||impSame(x.sim,x.name));I.nm[k]=x.ex?'ex':use?'use:'+x.sim:canReg()?'new':'pend';if(use)more=true}
+    if(APP&&x.col==='items'&&I.nt[k]===undefined){I.nt[k]=impTGuess(x.name);I.ng[k]=impGGuess(x.name,GR);if(I.nt[k])more=true}}
   if(more&&!I._again){I._again=true;buildImport();I._again=false}
 }
+/* 25/12: نوع البند وبنده العام من شاشة الاستيراد. الأنواع: sup/lab/srv + np (نثريات) + co (حساب الشركة) */
+const IMP_T=[['srv','خدمات ومصاريف'],['lab','مصنعيات'],['sup','توريدات'],['np','نثريات (خارج مستخلص المالك)'],['co','على حساب الشركة']];
+/* نفس الاسم بفرق حرف واحد بالكثير (الاحتواء مثل «عمالة» و«عمالة مباني» ليس نفس البند) */
+function impSame(a,b){const c=t=>regNormK(t).replace(/\s+/g,'').replace(/^ال/,'').toLowerCase(),x=c(a),y=c(b);if(x===y)return true;if(Math.min(x.length,y.length)<6||Math.abs(x.length-y.length)>1)return false;let i=0;while(i<x.length&&x[i]===y[i])i++;return x.slice(i+1)===y.slice(i+1)||x.slice(i)===y.slice(i+1)||x.slice(i+1)===y.slice(i)}
+const impGrps=site=>{const sp=igSplit(igPfOfSite(site));return sp.off||sp.boq?[]:igNames(igPfOfSite(site))};
+function impTGuess(n){if(/توريد/.test(n))return 'sup';if(/^\s*(مصاريف|مصروفات|نقل|تشوين|مشال)/.test(n))return 'srv';if(/نثري/.test(n))return 'np';if(/عمال|يومي/.test(n))return '';return itGuess(n).t||''}
+function impGGuess(n,G){const w=t=>regNormK(t).split(/\s+/).map(x=>x.replace(/^ال/,'')).filter(x=>x.length>2&&!/^(مصاريف|مصروفات|نقل|توريد|توريدات|مصنعيات|مصنعيه|اعمال|عماله|نثريات)$/.test(x)),W=w(n);const h=W.length?G.filter(g=>{const q=w(g);return W.some(x=>q.includes(x))}):[];return h.length===1?h[0]:''}
+/* البنود التي يجب تحديد نوعها أو بندها العام قبل الإضافة */
+function impNeed(I){return (I.newNames||[]).filter(x=>{if(x.col!=='items')return false;const k='items:'+x.name;if(!(x.ex||I.nm[k]==='new'))return false;const t=(I.nt||{})[k];return !t||(!x.gOk&&t!=='np'&&t!=='co'&&impGrps(I.siteId).length>0&&!(I.ng||{})[k])})}
 /* أقرب اسم مسجّل شبه الاسم الجديد (إملاء، مسافات، «ال») */
 function impSim(list,v){
   const c=t=>regNormK(t).replace(/\s+/g,'').replace(/^ال/,'').toLowerCase(),cv=c(v);if(!cv)return '';
@@ -9461,6 +9499,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-pr
     if(!confirm('استرجاع '+x.L.length+' مصروف بإجمالي '+S1(x.L)+'؟'+(cur.length?'\n\n⚠ يوجد الآن '+cur.length+' مصروف مسجّل في نفس الشهر. إذا كنت استوردته من جديد فستتكرر المصروفات.':'')))return;
     queueMany('expenses',x.L.map(e=>{const d={...clean(e),updated:now};for(const k of ['col','deleted','deletedAt','deletedBy','deletedById','delBatch'])delete d[k];return {id:e.id,data:d}}));
     logChange('import','files',{siteId:site.id,details:'استرجاع '+x.L.length+' مصروف من سلة المهملات بـ '+S1(x.L)});flash('استُرجع '+x.L.length+' مصروف.');render()}});
+function impTSel(I,x,site){const k='items:'+x.name;if(!APP||!(x.ex||I.nm[k]==='new'))return 'بند';const t=(I.nt||{})[k]||'',g=(I.ng||{})[k]||'',G=impGrps(site.id);
+  return `<select data-impnt="${esc(k)}" aria-label="نوع ${esc(x.name)}"><option value="">النوع…</option>${IMP_T.map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select>${G.length&&!x.gOk&&t!=='np'&&t!=='co'?` <select data-impng="${esc(k)}" aria-label="البند العام لـ ${esc(x.name)}"><option value="">البند العام…</option>${G.map(n=>`<option value="${esc(n)}" ${g===n?'selected':''}>${esc(n)}</option>`).join('')}<option value="__none" ${g==='__none'?'selected':''}>من دون بند عام</option></select>`:''}`}
 function importCard(site){
   const I=S.imp;if(!I||I.siteId!==site.id)return '';
   const head=`<div class="card imp" id="impCard"><div class="rc-h"><div class="sec-h">استيراد حركات من Excel لهذا الموقع</div><button class="ghost" id="impClose">قفل</button></div>`;
@@ -9474,9 +9514,10 @@ function importCard(site){
   const ST={ok:['pill-ok','سيُضاف'],rev:['pill-over','تحت المراجعة'],err:['pill-neg','ناقص'],dup:['pill-none','موجود مسبقًا'],dup2:['pill-none','متكرر في الملف']};
   const rvL=L.filter(x=>x.st==='rev'),NN=I.newNames||[];
   const nmOpt=x=>{const k=x.col+':'+x.name,v=I.nm[k]||'',kn=regNames(x.col).filter(r=>r.reg).map(r=>r.name);
+    if(x.ex)return '<span class="note">مسجّل، وينقصه النوع</span>';
     return `<select data-impnm="${esc(k)}"><option value="pend" ${v==='pend'?'selected':''}>${x.col==='items'?'اتركه كما هو (بند غير مسجّل)':'اتركه بانتظار التسجيل'}</option>${canReg()?`<option value="new" ${v==='new'?'selected':''}>سجّله اسمًا جديدًا</option>`:''}${x.sim?`<option value="use:${esc(x.sim)}" ${v==='use:'+x.sim?'selected':''}>استخدم «${esc(x.sim)}» المسجّل</option>`:''}<optgroup label="أو اختر اسمًا مسجّلًا">${kn.filter(n=>n!==x.sim).map(n=>`<option value="use:${esc(n)}" ${v==='use:'+n?'selected':''}>${esc(n)}</option>`).join('')}</optgroup></select>`};
-  const nnCard=NN.length?`<div class="card imp-new" style="margin:8px 0"><div class="sec-h">أسماء غير موجودة في التطبيق (${NN.length})</div><div class="tbl-wrap"><table><thead><tr><th>الاسم في الملف</th><th>النوع</th><th class="num">الصفوف</th><th>الإجراء</th></tr></thead><tbody>
-    ${NN.map(x=>{const k=x.col+':'+x.name;return `<tr><td><b>${esc(x.name)}</b>${x.sim?`<span class="note">يشبه «${esc(x.sim)}» المسجّل</span>`:''}</td><td>${x.col==='items'?'بند':(I.nm[k]==='new'?`<select data-impnk="${esc(k)}"><option value="contractor" ${(I.nk||{})[k]!=='supplier'?'selected':''}>مقاول</option><option value="supplier" ${(I.nk||{})[k]==='supplier'?'selected':''}>مورد</option></select>`:'مقاول / مورد')}</td><td class="num plain">${x.n}</td><td>${nmOpt(x)}</td></tr>`}).join('')}
+  const nnCard=NN.length?`<div class="card imp-new" style="margin:8px 0"><div class="sec-h">أسماء جديدة أو ناقصة البيانات (${NN.length})</div>${impNeed(I).length?`<p class="warn-box" id="impNeed">⚠ حدّد النوع والبند العام لـ ${impNeed(I).length} من البنود حتى تتمكن من الإضافة.</p>`:''}<div class="tbl-wrap"><table><thead><tr><th>الاسم في الملف</th><th>النوع</th><th class="num">الصفوف</th><th>الإجراء</th></tr></thead><tbody>
+    ${NN.map(x=>{const k=x.col+':'+x.name;return `<tr><td><b>${esc(x.name)}</b>${x.sim?`<span class="note">يشبه «${esc(x.sim)}» المسجّل</span>`:''}</td><td>${x.col==='items'?impTSel(I,x,site):(I.nm[k]==='new'?`<select data-impnk="${esc(k)}"><option value="contractor" ${(I.nk||{})[k]!=='supplier'?'selected':''}>مقاول</option><option value="supplier" ${(I.nk||{})[k]==='supplier'?'selected':''}>مورد</option></select>`:'مقاول / مورد')}</td><td class="num plain">${x.n}</td><td>${nmOpt(x)}</td></tr>`}).join('')}
     </tbody></table></div></div>`:'';
   return head+`${kindSeg}<p class="rc-sub">الملف: <b>${esc(I.name)}</b> · ${L.length} صف · سيُسجَّل كـ <b>${I.kind==='dep'?'إيداعات':'مصروفات'}</b>. راجع هذه الأعمدة، وإذا قُرئ عمود بشكل خاطئ فاختر الصحيح.</p>
     <div class="imp-map">${IMP_FIELDS.filter(([k])=>!['type','in','out'].includes(k)&&!(I.kind==='dep'&&['item','contractor','due','chq'].includes(k))).map(([k,l])=>`<div class="f"><label for="im_${k}">${l}</label><select id="im_${k}" data-imap="${k}"><option value="">— غير موجود —</option>${cols.map(c=>`<option value="${c.i}" ${I.map[k]===c.i?'selected':''}>${esc(c.h)}</option>`).join('')}</select></div>`).join('')}</div>
@@ -9489,7 +9530,7 @@ function importCard(site){
     <div class="tbl-wrap imp-prev"><table><thead><tr><th class="num">صف</th><th>الحالة</th><th>النوع</th><th class="num">المبلغ</th><th>البيان</th><th>التاريخ</th><th>البند</th><th>المقاول</th><th>ملاحظات</th><th>الدفع</th></tr></thead><tbody>
     ${L.slice(0,300).map(x=>`<tr class="${x.st==='err'?'row-neg':x.st!=='ok'?'row-dim':''}"><td class="num plain">${x.line}</td><td><span class="${ST[x.st][0]}">${ST[x.st][1]}</span>${x.errs.length?`<span class="note">ناقص: ${esc(x.errs.join('، '))}</span>`:''}</td><td>${x.kind==='dep'?'إيداع':'مصروف'}</td><td class="num${x.kind==='dep'?' in':''}">${x.rec.amount>0?fmt(x.rec.amount):'—'}</td><td>${esc(x.rec.notes)||'—'}</td><td class="date">${esc(x.rec.date)||'—'}</td><td>${esc((x.rec.review?x.rec.review.item:x.rec.item)||'')||'—'}</td><td>${esc((x.rec.review?x.rec.review.contractor:x.rec.contractor)||'')||'—'}</td><td>${esc(x.rec.remarks)||'—'}</td><td>${METHOD[x.rec.method]}</td></tr>`).join('')}
     </tbody></table></div>${L.length>300?`<p class="foot-note">يظهر أول 300 صف فقط، لكن الاستيراد سيشمل جميع الصفوف.</p>`:''}
-    <div class="row"><button class="primary" id="impGo" ${impUse(I).length?'':'disabled'}>إضافة ${impUse(I).length} حركة للموقع</button><button id="impAgain">اختر ملفًا آخر</button></div></div>`;
+    <div class="row"><button class="primary" id="impGo" ${impUse(I).length&&!impNeed(I).length?'':'disabled'}>إضافة ${impUse(I).length} حركة للموقع</button><button id="impAgain">اختر ملفًا آخر</button></div></div>`;
 }
 function bindImport(site){
   const on=(id,ev,fn)=>{const el=$(id);if(el)el[ev]=fn};
@@ -9517,15 +9558,21 @@ function bindImport(site){
   document.querySelectorAll('[data-imap]').forEach(sel=>sel.onchange=()=>{const v=sel.value;S.imp.map[sel.dataset.imap]=v===''?undefined:+v;buildImport();render()});
   on('#impFill','onchange',e=>{S.imp.fill=e.target.checked;buildImport();render()});
   document.querySelectorAll('[data-impnm]').forEach(sel=>sel.onchange=()=>{S.imp.nm[sel.dataset.impnm]=sel.value;buildImport();render()});
+  document.querySelectorAll('[data-impnt]').forEach(sel=>sel.onchange=()=>{S.imp.nt[sel.dataset.impnt]=sel.value;buildImport();render()});
+  document.querySelectorAll('[data-impng]').forEach(sel=>sel.onchange=()=>{S.imp.ng[sel.dataset.impng]=sel.value;render()});
   document.querySelectorAll('[data-impnk]').forEach(sel=>sel.onchange=()=>{(S.imp.nk=S.imp.nk||{})[sel.dataset.impnk]=sel.value;buildImport();render()});
   on('#impDup','onchange',e=>{S.imp.keepDup=e.target.checked;render()});
   on('#impDefM','onchange',e=>{S.imp.defM=e.target.value;buildImport();render()});
   on('#impGo','onclick',()=>{
-    const I=S.imp,ok=impUse(I);if(!ok.length)return;
+    const I=S.imp,ok=impUse(I);if(!ok.length||impNeed(I).length)return;const st=()=>S.sites.find(z=>z.id===site.id)||site,NP=[],CO=[];
     let t=Date.now();const by=(OFF&&SEC.user?SEC.user.name:'')||lsGet(LS_BY)||S.myName||'';
-    for(const x of I.newNames||[]){const k=x.col+':'+x.name;if(I.nm[k]==='new'&&canReg())addReg(x.col,x.col==='contractors'?{name:x.name,kind:(I.nk||{})[k]==='supplier'?'supplier':'contractor'}:{name:x.name})}
+    for(const x of I.newNames||[]){const k=x.col+':'+x.name;if(I.nm[k]==='new'&&canReg())addReg(x.col,x.col==='contractors'?{name:x.name,kind:(I.nk||{})[k]==='supplier'?'supplier':'contractor'}:{name:x.name,...((I.nt||{})[k]?{type:/^(np|co)$/.test(I.nt[k])?'srv':I.nt[k]}:{})});
+      if(APP&&x.col==='items'&&(x.ex||I.nm[k]==='new')&&canReg()){const t=(I.nt||{})[k],g=(I.ng||{})[k];if(x.ex&&t)itSetType(x.name,/^(np|co)$/.test(t)?'srv':t);if(t==='np')NP.push(x.name);else if(t==='co')CO.push(x.name);else if(g&&g!=='__none'&&!x.gOk)ocTreeAssign(st(),x.name,g)}}
+    if(NP.length)ocSetNp(site.id,[...ocNpList(site.id),...NP]);if(CO.length)ocSetCo(site.id,[...ocCoList(site.id),...CO]);
+    const bulk={expenses:[],deposits:[]};
     const impId=newId(),ids=new Map();
-    for(const x of ok){const rec={...x.rec,by,byId:S.uid||'',created:t++,imported:I.name,impId};if(rec.review)rec.review={...rec.review,by,byId:S.uid||'',at:Date.now()};const id=newId();ids.set(x,id);queue(x.kind==='exp'?'expenses':'deposits',id,rec)}
+    for(const x of ok){const rec={...x.rec,by,byId:S.uid||'',created:t++,imported:I.name,impId};if(rec.review)rec.review={...rec.review,by,byId:S.uid||'',at:Date.now()};const id=newId();ids.set(x,id);bulk[x.kind==='exp'?'expenses':'deposits'].push({id,data:rec})}
+    for(const c in bulk)if(bulk[c].length)queueMany(c,bulk[c]);
     const nRev=ok.filter(x=>x.rec.review).length;
     /* تقرير الملف كامل في «سجل الاستيراد» */
     const rpt=APP&&typeof implRow==='function'?{impId,file:I.name,fileTot:I.fileTot||0,rows:(I.list||[]).map(x=>implRow(x,ids.has(x),ids.get(x)))}:{impId,file:I.name};
@@ -10012,7 +10059,7 @@ function ocMoves0(site,P,T){
       out.push({key:'c:'+c.k+'|'+c.date+'|'+soNorm(c.sup)+'|'+soNorm(c.inv||c.ref||'')+'|'+c.val,kind:'cr',date:c.date,item:it,who:c.sup,val:-r2(c.val),bad:!!(c.bad||c.pend),why:c.pend?'مورد بانتظار التسجيل':c.bad?'صنف من غير سعر':'',g,s:s?s.id:'',part:'sup',
         desc:(c.k==='ret'?'مرتجع':'إشعار خصم')+(c.ref||c.inv?' على فاتورة '+(c.ref||c.inv):'')+' بتاريخ ('+ocDmy(c.date)+')'+(c.sup?' — '+c.sup:'')})}
   }
-  for(const e of S.exp){if(e.siteId!==sid||e.deleted||e._priv||!e.item||e.item===PAY_ITEM||e.item===REV_ITEM||(e.review&&e.review.hold))continue;if(e.boq==='co'||co.has(regNormK(e.item)))continue;
+  for(const e of S.exp){if(e.siteId!==sid||e.deleted||e._priv||!e.item||isPay(e.item)||e.item===REV_ITEM||(e.review&&e.review.hold))continue;if(e.boq==='co'||co.has(regNormK(e.item)))continue;
     const exp=itType(e.item),t=exp||ocTypeOf(e.item),g=igOf(e.item,pf),s=secOf(g);
     /* البند من غير نوع: مش داخل العدّ — بيظهر لوحده «حدّد نوع البند» */
     if(!exp){out.push({key:'e:'+e.id,kind:'exp',notype:true,date:e.date,item:e.item,who:e.contractor||'',val:r2(amt(e)),bad:false,g,s:s?s.id:'',part:t,desc:(e.notes||e.item)+(e.contractor?' — '+e.contractor:'')});continue}
@@ -10206,7 +10253,7 @@ function ocAllMv(site){return rMemo('allmv|'+site.id,()=>{const sid=site.id,pf=i
   if(typeof SO!=='undefined'&&SO.d){const nos=soInvNos(sid);
     for(const x of accInvs({ids:new Set([sid])})){const it=x.sitem||'';out.push({key:'i:'+x.k,kind:'inv',id:x.lines[0].id,ids:x.lines.map(m=>m.id),date:x.date,item:it,who:x.sup||'',val:r2(x.due),inv:x.inv||'',no:nos.get(x.k)||0,g:it?igOf(it,pf):'',txt:x.lines.map(m=>{const d=m.data||{},q=soItem(d.item);return [q&&q.name,d.notes,d.ref].filter(Boolean).join(' ')}),at:x.at||0})}
     for(const c of accCrs({ids:new Set([sid])})){const it=c.sitem||'';out.push({key:'c:'+c.k+'|'+c.date+'|'+soNorm(c.sup)+'|'+soNorm(c.inv||c.ref||'')+'|'+c.val,kind:'cr',ck:c.k,date:c.date,item:it,who:c.sup||'',val:-r2(c.val),inv:c.ref||c.inv||'',g:it?igOf(it,pf):'',txt:[c.notes||'']})}}
-  for(const e of S.exp||[]){if(e.siteId!==sid||e.deleted||e._priv||e.item===PAY_ITEM)continue;const hd=!!(e.review&&e.review.hold)||e.item===REV_ITEM,it=hd?((e.review&&e.review.item)||''):(e.item||'');
+  for(const e of S.exp||[]){if(e.siteId!==sid||e.deleted||e._priv||isPay(e.item))continue;const hd=!!(e.review&&e.review.hold)||e.item===REV_ITEM,it=hd?((e.review&&e.review.item)||''):(e.item||'');
     out.push({key:'e:'+e.id,kind:'exp',id:e.id,date:e.date,item:it,who:e.contractor||(hd&&e.review&&e.review.contractor)||'',val:r2(amt(e)),hold:hd,g:it?igOf(it,pf):'',txt:[e.notes,e.remarks,e.chq,e.bank,e.from]})}
   return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''))})}
 /* مكان كل حركة في المستخلصات: key ← [{no,ap}] (المسودة المفتوحة قبل المحفوظة) */
@@ -10256,7 +10303,7 @@ async function ttApply(site,C,ln){const errs=[],undo=[],pf=igPfOfSite(site.id),k
 const ttDoneMsg=(t,r)=>t+(r.ln&&r.ln.n?' نُقل '+ttN(r.ln.n,'سطر','سطران','سطور')+' في المسودة'+(r.ln.open?'؛ اضغط «حفظ المسودة»':'')+'.':'');
 
 /* ---------- A) جدول البنود ---------- */
-function ttRows(site){const P=ocProj(site.id),pf=igPfOfSite(site.id),G=igGroups(pf),m=new Map(),add=n=>{n=String(n||'').trim();const k=regNormK(n);if(!n||n===PAY_ITEM||n===REV_ITEM)return null;let x=m.get(k);if(!x)m.set(k,x={k,n,c:0,v:0});return x};
+function ttRows(site){const P=ocProj(site.id),pf=igPfOfSite(site.id),G=igGroups(pf),m=new Map(),add=n=>{n=String(n||'').trim();const k=regNormK(n);if(!n||isPay(n)||n===REV_ITEM)return null;let x=m.get(k);if(!x)m.set(k,x={k,n,c:0,v:0});return x};
   for(const v of ocAllMv(site)){const x=add(v.item);if(x){x.c++;x.v=r2(x.v+v.val)}}
   for(const n of (P&&P.data.treeItems)||[])add(n);
   const co=ocCoSet(site.id),np=ocNpSet(site.id);
@@ -10287,7 +10334,7 @@ function ocTreeTab(site){const T=ttSt(site),P=ocProj(site.id),secs=(P&&P.data.se
    ${(site.igMode||'')==='boq'?'':`<div class="card"><div class="sec-h">إضافة بند</div><div class="tt-add"><input id="ttAddN" list="ttAll" placeholder="اسم البند" aria-label="اسم البند"><select id="ttAddT" aria-label="نوع البند">${OC_PARTS.map(([p,l])=>`<option value="${p}">${l}</option>`).join('')}</select><select id="ttAddG" aria-label="البند العام">${ttGOpts(site,null,'— البند العام —')}</select><button type="button" class="ghost" data-tt="add">أضف</button></div><datalist id="ttAll">${all.filter(n=>!seen.has(regNormK(n))).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`}
    <details class="card" id="ttSecs" ${OC.ttSecs?'open':''}><summary><b>ترتيب البنود العامة في المستخلص (${secs.length})</b></summary><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><select data-tsadd="1" aria-label="إضافة بند عام"><option value="">+ بند عام ▾</option>${gAdd.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><button type="button" class="ghost" data-oc="tsclean">إزالة الأقسام الفارغة</button></div>
     ${secs.map((x,i)=>`<div class="tt-s"><b>${i+1}</b><span>${esc(x.g||x.title||'')}${x.g?` <span class="note">(${cnt(x.g)})</span>`:' <span class="neg">غير مربوط ببند عام؛ اربطه من «ملف المشروع»</span>'}</span>${i>0?`<button type="button" class="ghost" data-oc="tsup" data-i="${i}" aria-label="أعلى">↑</button>`:''}${i<secs.length-1?`<button type="button" class="ghost" data-oc="tsdn" data-i="${i}" aria-label="أسفل">↓</button>`:''}<button type="button" class="ghost" data-oc="tsdel" data-i="${i}" aria-label="إخفاء القسم">✕</button></div>`).join('')||'<p class="note">لا توجد بنود عامة في ملف المشروع بعد.</p>'}</details>${ocItDl(site)}`}
-const ocItDl=site=>`<datalist id="ocItDl">${(typeof siteItems==='function'?siteItems(site.id):regNames('items').map(x=>x.name)).filter(n=>n&&n!==PAY_ITEM&&n!==REV_ITEM).map(n=>`<option value="${esc(n)}">${esc(igOf(n,igPfOfSite(site.id))||'من دون بند عام')}</option>`).join('')}</datalist>`;
+const ocItDl=site=>`<datalist id="ocItDl">${(typeof siteItems==='function'?siteItems(site.id):regNames('items').map(x=>x.name)).filter(n=>n&&!isPay(n)&&n!==REV_ITEM).map(n=>`<option value="${esc(n)}">${esc(igOf(n,igPfOfSite(site.id))||'من دون بند عام')}</option>`).join('')}</datalist>`;
 
 /* ---------- B) «⋯» والبحث داخل المستخلص ---------- */
 function ocFindSt(site,m,W,ST){const w=W.get(m.key);if(w){const l=w[w.length-1],a=w.find(x=>x.ap);return a&&l.ap?['ok','في المستخلص رقم '+l.no+' (معتمد)']:a?['ok','في المستخلص رقم '+a.no+' (معتمد) والمسودة رقم '+l.no]:['ok','في المسودة رقم '+l.no]}
@@ -10319,7 +10366,7 @@ function ocActBox(site,A){let f='',I=[],ok=false,lnk=[],go='',warn='';
   else{f=`<label>الاسم الجديد لـ«${esc(A.n)}»<input data-acto value="${esc(A.to??A.n)}" autocomplete="off"></label>`;go='غيّر الاسم';const c=ocRenChk(A.n,A.to);if(A.to!=null&&A.to!==A.n){if(c.err)warn=c.err;else{ok=true;I=c.I;if(c.merge)go='ادمج البندين'}}}
   return `<div class="tt-act" id="ocAct">${f}${warn?`<div class="neg">${esc(warn)}</div>`:''}${I.length?`<div class="tt-imp">${I.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}${ok&&lnk.length?ttLnBox(site,lnk,A.ln!==false):''}<div class="tt-b"><button type="button" class="primary" data-tt="go" ${ok&&!A.busy?'':'disabled'}>${A.busy?'جارٍ التنفيذ…':go}</button><button type="button" class="ghost" data-tt="actx">إلغاء</button></div></div>`}
 function ocMvChk(site,m,to){const L=(typeof siteItems==='function'?siteItems(site.id):[]).concat(regNames('items').map(x=>x.name)),t=L.find(n=>regNormK(n)===regNormK(to));
-  if(!t||t===PAY_ITEM||t===REV_ITEM)return {err:'اختر بندًا موجودًا من القائمة.'};if(regNormK(t)===regNormK(m.item))return {err:'الحركة على هذا البند بالفعل.'};
+  if(!t||isPay(t)||t===REV_ITEM)return {err:'اختر بندًا موجودًا من القائمة.'};if(regNormK(t)===regNormK(m.item))return {err:'الحركة على هذا البند بالفعل.'};
   if(typeof accIsPriv==='function'&&accIsPriv(t))return {err:'هذا بند خاص. سجّل عليه من صفحة الموقع.'};
   if(m.kind==='inv'){const ms=m.ids.map(id=>(SO.d.moves||[]).find(x=>x.id===id)).filter(Boolean);if(!ms.length||!ms.every(soCanEdit))return {err:'لا تملك صلاحية تعديل هذه الفاتورة.'};if(ms.some(x=>isLocked(x.date)))return {err:lockMsg()}}
   else{const e=(S.exp||[]).find(x=>x.id===m.id);if(!e||!canEditRec(e))return {err:'لا تملك صلاحية تعديل هذا المصروف.'};if(isLocked(e.date))return {err:lockMsg()};if(itNeedSup(t)&&!e.contractor)return {err:'هذا بند توريدات ويلزمه مورد، والمصروف من دون مورد. عدّله من صفحة الموقع.'}}
@@ -10345,7 +10392,7 @@ async function ocMvGo(site,m,to,ln){const c=ocMvChk(site,m,to);if(c.err)return {
 /* تغيير اسم بند في كل مكان (name_merge على الخادم: المصروفات والفواتير والمستخلصات والعهد والقوائم) */
 function ocRenChk(old,to){to=String(to??'').replace(/\s+/g,' ').trim();if(!to)return {err:'اكتب الاسم الجديد.'};if(to===old)return {err:''};
   if(typeof accIsPriv==='function'&&(accIsPriv(old)||accIsPriv(to)))return {err:'هذا بند خاص، ويُغيَّر اسمه من صفحة «البنود».'};
-  if((S.items||[]).some(r=>r.kind==='group'&&!r.hidden&&regNormK(r.name)===regNormK(to)))return {err:'«'+to+'» اسم بند عام. اختر اسمًا آخر.'};if(to===PAY_ITEM||to===REV_ITEM)return {err:'هذا اسم محجوز في التطبيق.'};
+  if((S.items||[]).some(r=>r.kind==='group'&&!r.hidden&&regNormK(r.name)===regNormK(to)))return {err:'«'+to+'» اسم بند عام. اختر اسمًا آخر.'};if(isPay(to)||to===REV_ITEM)return {err:'هذا اسم محجوز في التطبيق.'};
   const ex=regNames('items').map(x=>x.name).find(n=>n!==old&&regNormK(n)===regNormK(to)&&regNormK(n)!==regNormK(old)),I=[],k=regNormK(old);
   const e=(S.exp||[]).filter(x=>!x.deleted&&regNormK(x.item)===k).length,v=typeof SO!=='undefined'&&SO.d?new Set((SO.d.moves||[]).filter(m=>!m.deleted&&regNormK((m.data||{}).sitem)===k).map(m=>m.kind==='cn'?m.id:m.site_id+soInvKey(m))).size:0,c=typeof CT!=='undefined'?(CT.rows||[]).filter(x=>regNormK(ctItem(x))===k).length:0;
   I.push('يتغير الاسم في كل المواقع: '+e+' مصروف، و'+v+' فاتورة ومرتجع، و'+c+' مستخلص مقاول.');I.push('بيان السطور في مستخلصات المالك المعتمدة لا يتغير.');
@@ -10445,7 +10492,7 @@ const ocProjects=()=>OC.rows.filter(r=>r.kind==='proj');
 /* ---------- مصاريف الشركة ---------- */
 function ocCoTab(site){
   const co=ocCoList(site.id),coS=ocCoSet(site.id),np=ocNpList(site.id),npS=ocNpSet(site.id),fx=n=>OC_FIXED_CO.some(f=>regNormK(f)===regNormK(n)),E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv);
-  const names=[...new Set([...(typeof regNames==='function'?regNames('items').map(x=>x.name):[]),...E.map(e=>e.item).filter(Boolean)])].filter(n=>!coS.has(regNormK(n))&&!npS.has(regNormK(n))&&n!==PAY_ITEM&&n!==REV_ITEM&&!itNeedSup(n)).sort((a,b)=>a.localeCompare(b,'ar'));
+  const names=[...new Set([...(typeof regNames==='function'?regNames('items').map(x=>x.name):[]),...E.map(e=>e.item).filter(Boolean)])].filter(n=>!coS.has(regNormK(n))&&!npS.has(regNormK(n))&&!isPay(n)&&n!==REV_ITEM&&!itNeedSup(n)).sort((a,b)=>a.localeCompare(b,'ar'));
   const coE=E.filter(e=>e.item&&coS.has(regNormK(e.item))),by=new Map();for(const e of coE){const x=by.get(e.item)||{n:0,v:0};x.n++;x.v=r2(x.v+amt(e));by.set(e.item,x)}
   const cons=[...new Set([...E.map(e=>e.contractor).filter(Boolean),...(OC.coCon&&(S.cons||[]).some(r=>!r.hidden&&r.name&&regNormK(r.name)===regNormK(OC.coCon))?[OC.coCon]:[])])].sort((a,b)=>a.localeCompare(b,'ar'));
   if(!OC.coCon||!cons.includes(OC.coCon))OC.coCon=cons.find(n=>/^\s*adc\b/i.test(n))||'';
@@ -10525,7 +10572,7 @@ function ocSkipped(site,P,T){const sid=site.id,pf=igPfOfSite(sid),co=ocExSet(sid
   if(typeof SO!=='undefined'&&SO.d)for(const c of accCrs({ids:new Set([sid])})){const it=c.sitem||'';if(it&&co.has(regNormK(it)))continue;const g=it?igOf(it,pf):'',s=secOf(g),src=ocSrc(T,s,'sup');if(src==='inv')continue;const lab=c.k==='ret'?'مرتجع':'إشعار خصم';
     out.push({key:'c:'+c.k+'|'+c.date+'|'+soNorm(c.sup)+'|'+soNorm(c.inv||c.ref||'')+'|'+c.val,kind:'cr',date:c.date,item:it,who:c.sup,val:c.bad||c.pend?0:-r2(c.val),g,s:s?s.id:'',part:'sup',src,desc:lab+(c.sup?' — '+c.sup:''),why:lab+' من المخزن، و«التوريدات» في هذا القسم تؤخذ من «'+(OC_SRC[src]||src)+'»'})}
   for(const e0 of S.exp){const hd=!!(e0.review&&e0.review.hold),e=hd?{...e0,item:e0.review.item||(e0.item===REV_ITEM?'':e0.item),contractor:e0.review.contractor||e0.contractor}:e0;
-    if(e.siteId!==sid||e.deleted||e._priv||(!hd&&!e.item)||e.item===PAY_ITEM||e.item===REV_ITEM)continue;if(e.boq==='co'||(e.item&&co.has(regNormK(e.item))))continue;
+    if(e.siteId!==sid||e.deleted||e._priv||(!hd&&!e.item)||isPay(e.item)||e.item===REV_ITEM)continue;if(e.boq==='co'||(e.item&&co.has(regNormK(e.item))))continue;
     const t=itType(e.item)||(hd?'srv':'');if(!t)continue;const g=igOf(e.item,pf),s=secOf(g),src=ocSrc(T,s,t),hold=!!(e.review&&e.review.hold);if(src==='exp'&&!hold)continue;
     out.push({key:'e:'+e.id,kind:'exp',date:e.date,item:e.item,who:e.contractor||'',val:r2(amt(e)),g,s:s?s.id:'',part:t,src,hold,desc:(e.notes||e.item)+(e.contractor?' — '+e.contractor:''),
       why:hold?'محجوز «تحت المراجعة»':'مصروف '+pl(t)+'، و«'+pl(t)+'» في هذا القسم تؤخذ من «'+(OC_SRC[src]||src)+'»'})}
@@ -10546,24 +10593,44 @@ function ocRecon(site,P,T,c,K,R){const to=c.data.date||cairoToday(),pf=igPfOfSit
   for(const m of SK){const o=out.get(m.s);if(!o)continue;o.reg=r2(o.reg+m.val);if(m.part!=='lab')o.mvSS=r2(o.mvSS+m.val);if(ocSkipShow(m)){o.skipN++;o.skip=r2(o.skip+m.val)}}
   const ctOk=typeof CT!=='undefined'&&!!CT.loaded,noItem=[],noSec=[],np=ocNpSet(site.id),last=new Map();
   if(ctOk)for(const r of (CT.rows||[])){if(r.site_id!==site.id||r.status!=='approved'||(((r.data||{}).date)||'')>to)continue;const k=ctKey(r),p=last.get(k);if(!p||(+r.no||0)>(+p.no||0))last.set(k,r)}
-  const add=(sid,con,f,v)=>{const o=out.get(sid);if(!o)return;let z=o.cons.find(q=>q.con===con);if(!z){z={con,cert:0,paid:0,certs:[]};o.cons.push(z)}z[f]=r2(z[f]+v);return z};
-  for(const r of last.values()){const it=ctItem(r);if(!it){noItem.push(r);continue}const s=secOfG(igOf(it,pf));if(!s){noSec.push(r);continue}let w=0;try{w=ctCalc(r).works}catch(e){}const z=add(s.id,r.contractor,'cert',w);if(z)z.certs.push(it+' رقم '+r.no)}
-  for(const e of S.exp){if(e.siteId!==site.id||e.deleted||e._priv||!e.contractor||!e.item||e.item===PAY_ITEM||e.item===REV_ITEM||(e.date||'')>to||itType(e.item)!=='lab'||np.has(regNormK(e.item)))continue;const s=secOfG(igOf(e.item,pf));if(s)add(s.id,e.contractor,'paid',amt(e))}
-  for(const o of out.values()){for(const z of o.cons)z.use=Math.max(z.cert,z.paid);o.cons.sort((a,b)=>b.use-a.use);o.labCon=r2(o.cons.reduce((a,z)=>a+z.use,0));o.act=r2(o.mvSS+o.labCon);o.diff=r2(o.inC-o.aft-o.act)}
-  return {to,rows:[...out.values()],noItem,noSec,ctOk,M,SK}}
+  const add=(sid,con,f,v)=>{const o=out.get(sid);if(!o)return;let z=o.cons.find(q=>accN(q.con)===accN(con));if(!z){z={con,cert:0,paid:0,certs:[]};o.cons.push(z)}z[f]=r2(z[f]+v);return z};
+  /* الفعلي = المدفوع + المديونيات (المستحق − المدفوع لكل مقاول أو مورد على البند العام) − الفواتير المستبعدة.
+     مستحق المقاول = آخر مستخلص معتمد بعد الخصومات (ومنه التأمين المحجوز)، ومستحق المورد = فواتير المخزن بعد المرتجعات. */
+  const ex=ocExSet(site.id),SUP=new Map(),supK=new Set(),D=(o,k,n)=>{let z=o.sup.get(k);if(!z)o.sup.set(k,z={n,due:0,paid:0});return z};
+  for(const o of out.values()){o.paid=0;o.exc=0;o.sup=new Map()}
+  if(typeof SO!=='undefined'&&SO.d)for(const E of accSupAll({ids:new Set([site.id]),to}))for(const b of E.bySitem.values()){supK.add(E.k+'|'+soNorm(b.name));if(ex.has(regNormK(b.name)))continue;const s=secOfG(igOf(b.name,pf)),o=s&&out.get(s.id);if(o){const z=D(o,E.k,E.name);z.due=r2(z.due+b.inv-b.cr)}}
+  for(const r of last.values()){const it=ctItem(r);if(!it){noItem.push(r);continue}const s=secOfG(igOf(it,pf));if(!s){noSec.push(r);continue}let kc=null;try{kc=ctCalc(r)}catch(e){}const z=add(s.id,r.contractor,'cert',kc?r2(kc.works-kc.dedCum):0);if(z){z.ret=r2((z.ret||0)+(kc?kc.ret:0));z.certs.push(it+' رقم '+r.no)}}
+  const outK=new Set(M.filter(m=>m.st==='out').map(m=>m.key)),adv=[];
+  for(const e0 of payAlloc(S.exp)){if(e0.siteId!==site.id||e0.deleted||e0._priv||e0.boq==='co'||(e0.date||'')>to)continue;const hd=!!(e0.review&&e0.review.hold),e=hd?{...e0,item:e0.review.item||'',contractor:e0.review.contractor||''}:e0;
+    if(e.item===PAY_CADV||e.item===PAY_ADV){adv.push({n:e.contractor||'',v:amt(e)});continue}if(!e.item||isPay(e.item)||e.item===REV_ITEM||ex.has(regNormK(e.item)))continue;
+    const s=secOfG(igOf(e.item,pf)),o=s&&out.get(s.id),t=itType(e.item);if(!o||!t||outK.has('e:'+(e._alloc||e.id)))continue;o.paid=r2(o.paid+amt(e));if(!e.contractor)continue;
+    const k=accN(e.contractor);if(supK.has(k+'|'+soNorm(e.item))){D(o,k,e.contractor).paid=r2(D(o,k,e.contractor).paid+amt(e));continue}if(t==='lab')add(s.id,e.contractor,'paid',amt(e))}
+  for(const m of M)if(m.st==='out'&&m.kind!=='exp'&&!m.bad){const o=out.get(m.s);if(o)o.exc=r2(o.exc+m.val)}
+  for(const o of out.values()){for(const z of o.cons){z.use=Math.max(z.cert,z.paid);z.owe=r2(Math.max(0,z.cert-z.paid));z.adv=r2(Math.max(0,z.paid-z.cert));z.retO=Math.min(z.ret||0,z.owe)}
+    o.cons.sort((a,b)=>b.use-a.use);o.labCon=r2(o.cons.reduce((a,z)=>a+z.use,0));o.supL=[...o.sup.values()].map(z=>({...z,owe:r2(Math.max(0,z.due-z.paid))}));
+    o.owC=r2(o.cons.reduce((a,z)=>a+z.owe,0));o.owS=r2(o.supL.reduce((a,z)=>a+z.owe,0));o.act=r2(o.paid+o.owC+o.owS-o.exc);o.diff=r2(o.inC-o.aft-o.act)}
+  return {to,rows:[...out.values()],noItem,noSec,ctOk,M,SK,adv}}
 function ocLabDetail(o){if(!o.cons.length)return '<p class="note no-print">لا يوجد مقاولون على هذا البند العام (مستخلصات معتمدة أو مصروفات مصنعيات) حتى تاريخ المستخلص.</p>';
-  return `<div class="tbl-wrap no-print oc-labd"><table><thead><tr><th>المقاول</th><th>مستخلصه المعتمد</th><th>المصروف له</th><th>المحسوب (الأكبر)</th></tr></thead><tbody>${o.cons.map(z=>`<tr><td class="tl">${esc(z.con)}${z.certs.length?'<br><small class="note">'+esc(z.certs.join('، '))+'</small>':''}</td><td class="n">${z.cert?fmt(z.cert):'—'}</td><td class="n">${z.paid?fmt(z.paid):'—'}</td><td class="n b">${fmt(z.use)} <small class="note">(${z.cert>=z.paid?'المستخلص':'المصروف'})</small></td></tr>`).join('')}</tbody>
+  return `<div class="tbl-wrap no-print oc-labd"><table><thead><tr><th>المقاول</th><th>مستخلصه المعتمد (بعد الخصومات)</th><th>المصروف له</th><th>المحسوب (الأكبر)</th></tr></thead><tbody>${o.cons.map(z=>`<tr><td class="tl">${esc(z.con)}${z.certs.length?'<br><small class="note">'+esc(z.certs.join('، '))+'</small>':''}</td><td class="n">${z.cert?fmt(z.cert):'—'}</td><td class="n">${z.paid?fmt(z.paid):'—'}</td><td class="n b">${fmt(z.use)} <small class="note">(${z.cert>=z.paid?'المستخلص':'المصروف'})</small></td></tr>`).join('')}</tbody>
   <tfoot><tr><td colspan="3">عند المقاولين</td><td class="n b">${fmt(o.labCon)}</td></tr><tr><td colspan="3">المصنعيات في مستخلص المالك</td><td class="n b">${fmt(o.labC)}</td></tr><tr><td colspan="3">الفرق</td><td class="n b ${o.labC<o.labCon-0.5?'neg':''}">${fmt(r2(o.labC-o.labCon))}</td></tr></tfoot></table></div>`}
 function ocRecLine(RC,sid){const o=RC&&RC.rows.find(r=>r.s.id===sid);if(!o)return '';const dl=r2(o.labC-o.labCon);
   return `<div class="oc-recl no-print">مسجّل في المصروفات: <b>${fmt(o.reg)}</b> · لم يدخل المستخلص بعد: ${o.openN?`<button type="button" class="linkish" data-ocx="rev" data-s="${esc(sid)}"><b class="neg">${fmt(o.open)}</b> (${o.openN})</button>`:'<b>0</b>'}${o.skipN?` · غير داخلة بسبب مصدر الجزء: <b>${fmt(o.skip)}</b>`:''}${o.cons.length||o.labC?` · المصنعيات: في المستخلص <b>${fmt(o.labC)}</b> / عند المقاولين <b>${fmt(o.labCon)}</b> ${Math.abs(dl)>=1?`<span class="${dl<0?'neg':'note'}">(${dl<0?'ناقص':'زيادة'} ${fmt(Math.abs(dl))})</span>`:'✔'} <button type="button" class="linkish" data-ocx="labtog" data-s="${esc(sid)}">${OC.labOpen===sid?'إخفاء':'التفاصيل'}</button>`:''}</div>${OC.labOpen===sid?ocLabDetail(o):''}`}
+/* تفاصيل المديونيات: لكل مقاول أو مورد على البند العام */
+function ocDebtHTML(RC,rows){const L=[],A=new Map(),pre=(n,v)=>{if(v>0.004)A.set(n,r2((A.get(n)||0)+v))};
+  for(const o of rows){const g=o.s.g||o.s.title||'';for(const z of o.cons){if(z.owe>0.004)L.push({n:z.con,k:'مقاول',g,due:z.cert,paid:z.paid,v:z.owe,ret:z.retO});if(z.cert)pre(z.con,z.adv)}for(const z of o.supL)if(z.owe>0.004)L.push({n:z.n,k:'مورد',g,due:z.due,paid:z.paid,v:z.owe,ret:0})}
+  for(const x of RC.adv||[])pre(x.n,x.v);L.sort((a,b)=>b.v-a.v);const S1=k=>fmt(r2(L.reduce((a,x)=>a+x[k],0)));if(!L.length&&!A.size)return '';
+  return `<div id="ocDebt" style="margin-top:8px">${L.length?`<div class="row" style="gap:8px;align-items:center"><b>تفاصيل المديونيات</b> <span>${S1('v')} ${CUR}</span><button type="button" class="ghost" data-ocx="dbtog">${OC.dbOpen?'إخفاء':'عرض'}</button></div>`:''}
+  ${L.length&&OC.dbOpen?`<div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>البند العام</th><th>المستحق له</th><th>المدفوع له</th><th>المديونية</th><th>منها تأمين محجوز</th></tr></thead><tbody>${L.map(x=>`<tr><td class="tl">${esc(x.n)}</td><td>${x.k}</td><td class="tl">${esc(x.g)}</td><td class="n">${fmt(x.due)}</td><td class="n">${fmt(x.paid)}</td><td class="n b">${fmt(x.v)}</td><td class="n">${x.ret?fmt(x.ret):'—'}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5">إجمالي المديونيات</td><td class="n b">${S1('v')}</td><td class="n">${S1('ret')}</td></tr></tfoot></table></div>`:''}
+  ${A.size?`<p class="note">مقدم (مدفوع أكثر من المستحق، وليس مديونية): ${[...A].map(([n,v])=>esc(n)+' '+fmt(v)).join('، ')}.</p>`:''}</div>`}
 function ocRecCard(RC){const rows=RC.rows.filter(o=>o.inC||o.act||o.reg).sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));if(!rows.length)return '';const open=OC.rcOpen!==false;
   const mark=o=>Math.abs(o.diff)<1?'<span class="chip ok">✔</span>':o.diff<0?'<span class="chip no">⚠ ناقص</span>':'<span class="chip wait">↑ أكتر</span>';
-  const why=o=>[o.aftN?o.aftN+' تاريخها بعد المستخلص ('+fmt(o.aft)+')، غير محسوبة في الفرق':'',o.openN?o.openN+' لم تدخل بعد ('+fmt(o.open)+')':'',o.chg?o.chg+' عُدِّلت بعد مستخلص معتمد':'',o.skipN?o.skipN+' غير داخلة بسبب مصدر الجزء ('+fmt(o.skip)+')':'',o.badN?o.badN+' ناقصة (سعر أو مورد)':'',Math.abs(o.labC-o.labCon)>=1?'المصنعيات: المستخلص '+fmt(o.labC)+' والمقاولين '+fmt(o.labCon):''].filter(Boolean).join(' · ');
+  const why=o=>[o.exc?'مستبعدة من المخزن ('+fmt(o.exc)+')، غير محسوبة':'',o.aftN?o.aftN+' تاريخها بعد المستخلص ('+fmt(o.aft)+')، غير محسوبة في الفرق':'',o.openN?o.openN+' لم تدخل بعد ('+fmt(o.open)+')':'',o.chg?o.chg+' عُدِّلت بعد مستخلص معتمد':'',o.skipN?o.skipN+' غير داخلة بسبب مصدر الجزء ('+fmt(o.skip)+')':'',o.badN?o.badN+' ناقصة (سعر أو مورد)':'',Math.abs(o.labC-o.labCon)>=1?'المصنعيات: المستخلص '+fmt(o.labC)+' والمقاولين '+fmt(o.labCon):''].filter(Boolean).join(' · ');
   const T1=k=>r2(rows.reduce((a,o)=>a+(o[k]||0),0));
   return `<div class="card no-print" id="ocRec"><div class="row" style="justify-content:space-between;align-items:center"><div class="sec-h" style="margin:0">مطابقة المستخلص بالمصروف الفعلي <span class="note">— حتى ${esc(ocDmy(RC.to))}</span></div><button type="button" class="ghost" data-ocx="rctog">${open?'إخفاء':'عرض'}</button></div>
-  ${open?`<p class="note">«الفعلي» = فواتير ومصروفات التوريدات والخدمات المسجّلة على البند العام حتى تاريخ المستخلص (من دون المستبعدة) + المصنعيات حسب المقاولين (لكل مقاول الأكبر بين مستخلصه المعتمد والمصروف له). السطور التي تاريخها بعد المستخلص لا تدخل في الفرق. مرتّب من أكبر فرق.</p>
-  <div class="tbl-wrap"><table><thead><tr><th>البند العام</th><th>في المستخلص</th><th>الفعلي حتى التاريخ</th><th>الفرق</th><th></th><th>سبب الفرق</th><th>المستخلص السابق</th><th>زيادة عن السابق</th></tr></thead><tbody>${rows.map(o=>`<tr><td class="tl"><button type="button" class="linkish oc-go" data-ocsec="${esc(o.s.id)}">${o.i} — ${esc(o.s.g||o.s.title||'')}</button></td><td class="n">${fmt(o.inC)}</td><td class="n">${fmt(o.act)}</td><td class="n b ${o.diff<-0.5?'neg':''}">${fmt(o.diff)}</td><td>${mark(o)}</td><td class="tl"><small>${esc(why(o))||'—'}</small></td><td class="n">${fmt(o.prevC)}</td><td class="n">${fmt(o.curC)}</td></tr>`).join('')}</tbody>
-  <tfoot><tr><td>الإجمالي</td><td class="n">${fmt(T1('inC'))}</td><td class="n">${fmt(T1('act'))}</td><td class="n b">${fmt(T1('diff'))}</td><td></td><td></td><td class="n">${fmt(T1('prevC'))}</td><td class="n">${fmt(T1('curC'))}</td></tr></tfoot></table></div>
+  ${open?`<p class="note">الفعلي = المدفوع + المديونيات (ما استُحق للمقاولين والموردين حتى تاريخ المستخلص ولم يُدفع بعد). مستحق المقاول من آخر مستخلص معتمد بعد الخصومات، ومستحق المورد من فواتير المخزن. لا تُحسب المستبعدة ولا السطور التي تاريخها بعد المستخلص. مرتّب من أكبر فرق.</p>
+  <div class="tbl-wrap"><table><thead><tr><th>البند العام</th><th>المدفوع</th><th>مديونيات المقاولين</th><th>مديونيات الموردين</th><th>الفعلي</th><th>في المستخلص</th><th>الفرق</th><th></th><th>سبب الفرق</th><th>المستخلص السابق</th><th>زيادة عن السابق</th></tr></thead><tbody>${rows.map(o=>`<tr><td class="tl"><button type="button" class="linkish oc-go" data-ocsec="${esc(o.s.id)}">${o.i} — ${esc(o.s.g||o.s.title||'')}</button></td><td class="n">${fmt(o.paid)}</td><td class="n">${o.owC?fmt(o.owC):'—'}</td><td class="n">${o.owS?fmt(o.owS):'—'}</td><td class="n b">${fmt(o.act)}</td><td class="n">${fmt(o.inC)}</td><td class="n b ${o.diff<-0.5?'neg':''}">${fmt(o.diff)}</td><td>${mark(o)}</td><td class="tl"><small>${esc(why(o))||'—'}</small></td><td class="n">${fmt(o.prevC)}</td><td class="n">${fmt(o.curC)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>الإجمالي</td><td class="n">${fmt(T1('paid'))}</td><td class="n">${fmt(T1('owC'))}</td><td class="n">${fmt(T1('owS'))}</td><td class="n b">${fmt(T1('act'))}</td><td class="n">${fmt(T1('inC'))}</td><td class="n b">${fmt(T1('diff'))}</td><td></td><td></td><td class="n">${fmt(T1('prevC'))}</td><td class="n">${fmt(T1('curC'))}</td></tr></tfoot></table></div>
+  ${ocDebtHTML(RC,rows)}
   ${RC.noItem.length?`<p class="warn-box">⚠ ${RC.noItem.length===1?'مستخلص مقاول معتمد من غير «بند»':RC.noItem.length+' مستخلصات مقاولين معتمدة من غير «بند»'} — غير محسوبة على أي بند عام: ${RC.noItem.map(r=>esc(r.contractor+' رقم '+r.no)).join('، ')}.</p>`:''}${RC.ctOk?'':'<p class="note">جارٍ تحميل مستخلصات المقاولين…</p>'}`:''}</div>`}
 /* 25/12 مراجعة النثريات: المصنعيات عند المالك − مستخلصات المقاولين لكل بند عام، ثم يُخصم المصروف على النثريات (شاشة فقط) */
 function ocNpCalc(site,c,RC){const np=ocNpSet(site.id),inL=new Set((c.data.lines||[]).filter(l=>l.src).map(l=>l.src)),by=new Map(),
@@ -10586,7 +10653,7 @@ function ocNpCard(site,c,RC){const N=ocNpCalc(site,c,RC);if(!N.rows.length&&!N.i
   <button type="button" class="ghost" data-ocx="npset">تحديد بنود النثريات ↗</button>`}</div>`}
 /* (c22-4) مصروفات خارج البنود — مش داخلة في أي قسم من المستخلص */
 function ocOutCard(site,P,T,RC,R){const to=RC.to,coS=ocCoSet(site.id),npS=ocNpSet(site.id),A=typeof crAdm==='function'?new Set((crAdm(site.id).items||[]).map(regNormK)):new Set();
-  const E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv&&(e.date||'')<=to&&e.item&&e.item!==PAY_ITEM&&e.item!==REV_ITEM);
+  const E=S.exp.filter(e=>e.siteId===site.id&&!e.deleted&&!e._priv&&(e.date||'')<=to&&e.item&&!isPay(e.item)&&e.item!==REV_ITEM);
   const ex=e=>({date:e.date,desc:(e.notes||e.item)+(e.contractor?' — '+e.contractor:''),item:e.item,val:r2(amt(e))});
   const G=[['nog','من غير بند عام',RC.M.filter(m=>m.st==='nosec'&&!m.g).map(m=>({date:m.date,desc:m.desc,item:m.item,val:m.val})),'حدّد البند العام للبند من «تصنيف البنود» في ملخص الموقع'],
     ['nosec','بند عام ليس قسمًا في ملف المشروع',RC.M.filter(m=>m.st==='nosec'&&m.g).map(m=>({date:m.date,desc:m.desc,item:m.g,val:m.val})),'أضف القسم في «ملف المشروع» أو انقل البند إلى بند عام آخر'],
@@ -10599,6 +10666,7 @@ function ocOutCard(site,P,T,RC,R){const to=RC.to,coS=ocCoSet(site.id),npS=ocNpSe
   return `<div class="card no-print" id="ocOut"><div class="sec-h">مصروفات خارج البنود <span class="note">— حتى ${esc(ocDmy(to))}${tot?' · تحتاج إلى مراجعة: <b class="neg">'+fmt(tot)+'</b>':''}</span></div><div class="tbl-wrap"><table><tbody>${G.map(([k,t,L,hint])=>{const v=r2(L.reduce((a,m)=>a+m.val,0)),op=OC.outOpen===k;return `<tr><td class="tl"><b>${esc(t)}</b><br><small class="note">${esc(hint)}</small></td><td class="n">${L.length} حركة</td><td class="n b">${fmt(v)}</td><td><button type="button" class="ghost" data-ocx="outtog" data-k="${k}">${op?'إخفاء':'التفاصيل'}</button></td></tr>${op?`<tr><td colspan="4"><div class="tbl-wrap"><table><tbody>${L.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>`<tr><td class="d" style="white-space:nowrap">${esc(ocDmy(m.date))}</td><td class="tl">${esc(m.desc)}${m.why?' <small class="note">— '+esc(m.why)+'</small>':''}</td><td class="tl"><small>${esc(m.item||'')}</small></td><td class="n">${fmt(m.val)}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`}).join('')}</tbody></table></div></div>`}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ocx]');if(!b)return;const a=b.dataset.ocx;
   if(a==='sktog')OC.skOpen=!OC.skOpen;else if(a==='rctog')OC.rcOpen=OC.rcOpen===false;else if(a==='labtog')OC.labOpen=OC.labOpen===b.dataset.s?null:b.dataset.s;else if(a==='outtog')OC.outOpen=OC.outOpen===b.dataset.k?null:b.dataset.k;
+  else if(a==='dbtog')OC.dbOpen=!OC.dbOpen;
   else if(a==='nptog')OC.npOpen=OC.npOpen===false;
   else if(a==='npset'){OC.tab='co';render();const el=document.getElementById('ocNpSet');if(el)el.scrollIntoView({block:'start'});return}
   else if(a==='npdel'){const site=S.sites.find(s=>s.id===OC.site);if(!site||!OC.ce||OC.ce.data.status==='approved')return;const np=ocNpSet(site.id),K=new Set(ocAllMv(site).filter(m=>m.item&&np.has(regNormK(m.item))).map(m=>m.key)),L=(OC.ce.data.lines||[]).filter(l=>l.src&&K.has(l.src)),D=L.filter(l=>!ocNum(l.prevQ)),kept=L.length-D.length;
