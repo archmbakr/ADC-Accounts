@@ -1822,10 +1822,29 @@ def t_month(b, port):
     finally:
         a.close()
 
+def t_imp_template(b, port):
+    """نموذج المصروفات: القيمة/البيان/التاريخ/البند/المقاول أول الأعمدة، والاسم اختياري للخدمات والنثريات، والاستيراد يقرأ كل عمود صح."""
+    sd = petty_seed()
+    sd['docs'] += [doc('items/z1', {'name': 'نقل حديد', 'type': 'srv', 'created': 9})]
+    a = App(b, port, sd, OWNER)
+    try:
+        a.go('s1'); a.ev("ocSetNp('s1',['نظافة الموقع'])"); a.p.wait_for_timeout(400)
+        R = a.ev("(async()=>{const s=S.sites.find(x=>x.id==='s1'),o=impTemplate(s);const buf=o instanceof Blob?await o.arrayBuffer():(o.buffer?o.buffer.slice(o.byteOffset,o.byteOffset+o.byteLength):o);const all=await XLSX_R.readAll(buf);return all.map(x=>({n:x.name,rows:x.rows.slice(0,40).map(r=>[...(r||[])].map(v=>v??''))}))})()")
+        m = [x for x in R if x['n'] == 'مصروفات'][0]['rows']; H = [str(x).replace('*', '').strip() for x in m[4]]
+        expect(H[:5] == ['القيمة', 'البيان', 'التاريخ', 'البند', 'المقاول / المورد'], f'ترتيب الأعمدة غلط: {H}')
+        q = {r[0]: r[11] for r in [x for x in R if x['n'] == 'القوائم'][0]['rows'] if len(r) > 11 and r[0]}
+        expect(q.get('نقل حديد') == 'اختياري' and q.get('نظافة الموقع') == 'اختياري' and q.get('توريدات حديد') == 'إجباري', f'الاسم الاختياري غلط: {q}')
+        rows = m[:5] + [[150, 'نقل', '2026-11-02', 'نقل حديد', '', 'تحويل', 'بنك س', '', '', 'ملاحظة'], [90, 'تنظيف', '2026-11-03', 'نظافة الموقع', '', '', '', '', '', '']]
+        L = a.ev("(()=>{const rows=%s,g=guessMap(rows);S.imp={siteId:'s1',kind:'exp',name:'t',rows,headerRow:g.row,map:g.map};buildImport();const o=S.imp.list.map(x=>[x.st,x.rec.amount,x.rec.notes,x.rec.date,x.rec.item,x.rec.method,x.rec.bank||'',x.rec.remarks]);S.imp=null;return o})()" % json.dumps(rows, ensure_ascii=False))
+        expect(L == [['ok', 150, 'نقل', '2026-11-02', 'نقل حديد', 'transfer', 'بنك س', 'ملاحظة'], ['ok', 90, 'تنظيف', '2026-11-03', 'نظافة الموقع', 'cash', '', '']], f'الاستيراد قرأ غلط: {L}')
+        a.check('نموذج الاستيراد')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template)]
 
 def main():
     from playwright.sync_api import sync_playwright
