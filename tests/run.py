@@ -1973,10 +1973,104 @@ def t_header(b, port):
     finally:
         a.close()
 
+def miss_seed():
+    sd = base_seed(); sd['docs'] = [x for x in sd['docs'] if not x['path'].startswith('expenses/')]
+    sup = ['مورد الكابلات', 'مورد الإنارة', 'مورد الأسلاك', 'مورد اللوحات', 'مورد الدفعات']
+    sd['docs'] += [doc(f'contractors/k{i}', {'name': n, 'kind': 'supplier', 'created': 3}) for i, n in enumerate(sup)]
+    sd['docs'] += [doc('items/q1', {'name': 'توريدات كهرباء', 'type': 'sup', 'created': 3}), doc('items/q2', {'name': 'توريدات لوحات', 'type': 'sup', 'created': 3}),
+                   doc('items/qg', {'name': 'أعمال الكهرباء', 'kind': 'group', 'items': ['توريدات كهرباء', 'توريدات لوحات'], 'created': 3})]
+    E = [('x1', 18500, '2026-10-04', 'توريدات كهرباء', sup[0]), ('x2', 30000, '2026-10-05', 'توريدات كهرباء', sup[1]), ('x3', 12000, '2026-11-05', 'توريدات كهرباء', sup[1]),
+         ('x4', 25000, '2026-10-09', 'توريدات كهرباء', sup[2]), ('x5', 14000, '2026-10-22', 'توريدات لوحات', sup[3]), ('x6', 9000, '2026-10-23', 'دفعة مورد تحت الحساب', sup[4]),
+         ('x7', 500, '2026-10-23', 'أعمال السباكة', 'مقاول أحمد')]
+    sd['docs'] += [doc('expenses/' + i, {'siteId': 's1', 'amount': v, 'date': t, 'item': it, 'contractor': c, 'method': 'cash', 'notes': 'شراء ' + i, 'created': 100 + n}) for n, (i, v, t, it, c) in enumerate(E)]
+    sd['store_sites'] = [{'site_id': 's1', 'site_name': 'موقع الاختبار 1', 'site_owner': None}]
+    sd['store_items'] = [{'id': 'si1', 'name': 'سلك', 'unit': 'لفة', 'deleted': False}]
+    mv = lambda i, c, v, t, it: {'id': i, 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': t, 'deleted': False, 'created_by': 'u-owner', 'created_at': '2026-11-01T10:00:00Z',
+                                 'data': {'item': 'si1', 'qty': 1, 'price': v, 'supplier': c, 'sitem': it, 'bon': i, 'at': 1}}
+    sd['store_moves'] = [mv('b1', sup[1], 30000, '2026-10-01', 'توريدات كهرباء'), mv('b2', sup[2], 25000, '2026-12-01', 'توريدات كهرباء'), mv('b3', sup[3], 5000, '2026-10-01', 'توريدات كهرباء'), mv('b4', sup[4], 4000, '2026-10-01', 'توريدات كهرباء')]
+    return sd
+
+def t_miss(b, port):
+    """مشتريات بلا فواتير: ما دُفع على التوريدات وليس له فاتورة في المخزن، بالبند والفترة، والدفعات الزائدة، وتسجيل الفاتورة من التقرير."""
+    a = App(b, port, miss_seed(), OWNER); w = a.p.wait_for_timeout
+    tl = lambda: a.ev("[...document.querySelectorAll('.sp-prev .tiles b')].map(x=>x.innerText.replace(/[^0-9.]/g,''))")
+    try:
+        a.go('__stmts'); w(300); a.ev("SP.type='miss';SP.site='s1';SP.from='';SP.to='2026-12-31';render()"); w(500)
+        # المدفوع 108500؛ بلا فواتير: 18500 + 14000؛ زيادة: 12000 (الإنارة) + 5000 (تحت الحساب)
+        expect(tl() == ['108500', '59000', '49500'], f'الإجماليات غلط: {tl()}')
+        t = a.text(); expect('فواتيره في المخزن على بند آخر: توريدات كهرباء' in t and 'ليس له أي فاتورة' in t, 'السبب مش ظاهر')
+        expect(a.p.locator('.miss-1 tbody tr').count() == 2 and a.p.locator('.miss-2 tbody tr').count() == 2, 'توزيع الصفوف على الجدولين')
+        a.ev("SP.from='2026-10-01';SP.to='2026-10-31';render()"); w(300)
+        expect(tl() == ['96500', '59000', '37500'], f'فترة أكتوبر غلط (فاتورة ديسمبر لازم تتحسب، ودفعة نوفمبر لأ): {tl()}')
+        expect('9,000' in a.p.inner_text('.miss-2') and '4,000' in a.p.inner_text('.miss-2'), 'كل المدفوع وكل الفواتير للدفعة تحت الحساب')
+        a.p.select_option('#sp_mg', 'أعمال الكهرباء'); w(300)
+        expect(tl() == ['91500', '59000', '32500'] and 'زائدة عن كل فواتير أصحابها' in a.text(), f'فلتر البند العام: {tl()}')
+        a.p.select_option('#sp_mi', label='توريدات لوحات'); w(300); expect(tl() == ['14000', '0', '14000'], f'فلتر البند: {tl()}')
+        x = a.ev("[SP.xl.rows.length,reportDoc('short').includes('ليس لها فاتورة')]"); expect(x[0] > 8 and x[1], 'الطباعة أو Excel')
+        a.p.click('[data-miss="new"] >> nth=0'); w(500)
+        expect(a.ev("[S.sel,SO.site,SO.form&&SO.form.supplier,SO.form&&SO.form.sitem,SO.form&&SO.form.date]") == ['__store', 's1', 'مورد اللوحات', 'توريدات لوحات', '2026-10-22'], 'زر سجّل الفاتورة')
+        expect('مورد اللوحات' in a.ev("(()=>{const s=document.getElementById('so_sup');return s?s.options[s.selectedIndex].text:''})()"), 'المورد مش متختار في الفاتورة')
+        a.check('مشتريات بلا فواتير')
+    finally:
+        a.close()
+
+def t_unused(b, port):
+    """أسماء بلا حركة: لا يظهر اسم عليه حركة في أي مكان، والإخفاء والاسترجاع، وسلة المهملات في القائمة بالعدد."""
+    sd = miss_seed()
+    sd['docs'] += [doc('items/u1', {'name': 'بند مهجور', 'type': 'srv', 'created': 5}), doc('items/u2', {'name': 'بند في السلة', 'type': 'srv', 'created': 5}), doc('items/u3', {'name': 'بند مستخلص', 'type': 'lab', 'created': 5}),
+                   doc('items/ug', {'name': 'بند عام فارغ', 'kind': 'group', 'items': ['بند مهجور'], 'created': 5}),
+                   doc('contractors/u4', {'name': 'مقاول مهجور', 'kind': 'contractor', 'created': 5}), doc('contractors/u5', {'name': 'مقاول العهد', 'kind': 'contractor', 'created': 5}),
+                   doc('expenses/del1', {'siteId': 's1', 'amount': 5, 'date': d(3), 'item': 'بند في السلة', 'method': 'cash', 'notes': 'محذوف', 'created': 9, 'deleted': True, 'deletedAt': 1790000000000})]
+    sd['certs'] = [{'id': 't1', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 1, 'status': 'draft', 'created_by': 'u-owner', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'date': d(3), 'item': 'بند مستخلص', 'lines': []}}]
+    sd['custody'] = [{'id': 'cc', 'kind': 'claim', 'engineer': 'u-eng', 'manager': None, 'site_id': 's1', 'status': 'draft', 'created_by': 'u-eng', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'amount': 5, 'date': d(3), 'contractor': 'مقاول العهد', 'item': 'أعمال السباكة', 'notes': 'x'}}]
+    a = App(b, port, sd, OWNER); w = a.p.wait_for_timeout
+    try:
+        a.ev("CDP.tab='un'"); a.go('__codes'); w(1200)
+        R = a.ev("(()=>{const R=unRows();return Object.fromEntries(Object.entries(R).map(([k,L])=>[k,L.map(x=>x.n)]))})()")
+        expect('بند مهجور' in R['item'] and 'بند في السلة' in R['item'] and 'بند مستخلص' not in R['item'] and 'توريدات كهرباء' not in R['item'], f'البنود: {R}')
+        expect(R['con'] == ['مقاول مهجور'] and 'بند عام فارغ' in R['grp'] and 'أعمال الكهرباء' not in R['grp'], f'المقاولون أو البنود العامة: {R}')
+        a.p.click('[data-un-all]'); w(200); expect(not a.ev("UN.sel.has('u2')") and a.ev("UN.sel.has('u1')"), 'تحديد الكل شمل بندًا له حركات في السلة')
+        a.p.click('[data-un="ask"]'); w(150); a.p.click('[data-un="yes"]'); w(1500)
+        expect(a.ev("!regNames('items').some(x=>x.name==='بند مهجور')&&regNames('items').some(x=>x.name==='بند في السلة'&&x.reg)"), 'الإخفاء')
+        expect(a.ev("window.__DB.docs.find(x=>x.path==='items/u1').data.hidden") is True, 'الإخفاء ما وصلش للخادم')
+        a.p.click('[data-un="back"][data-id="u1"]'); w(500); expect(a.ev("regNames('items').some(x=>x.name==='بند مهجور'&&x.reg)&&itType('بند مهجور')==='srv'"), 'الاسترجاع')
+        a.p.click('#menuBtn'); w(200); m = a.p.locator('#toolMenu [data-site="__trash"]'); expect(m.count() == 1 and '1' in m.inner_text(), 'السلة مش في القائمة بالعدد')
+        m.click(); w(300); expect(a.ev("S.sel") == '__trash' and 'محذوف' in a.text(), 'زر السلة')
+        a.check('أسماء بلا حركة')
+    finally:
+        a.close()
+
+def t_imp_heads(b, port):
+    """الاستيراد: سطر عنوان بلا قيمة يظهر على ما تحته حتى عنوان جديد أو سطر فارغ، ويوميات العمالة من دون مقاول وتُخصم في مراجعة النثريات."""
+    a = App(b, port, petty_seed(), OWNER); w = a.p.wait_for_timeout
+    rows = [['القيمة', 'البيان', 'التاريخ', 'البند', 'المقاول / المورد'], ['', 'تصفية عهدة أكتوبر', '', '', ''], ['', '', '', '', ''], [100, 'أ', '2026-11-01', 'الأمن الصناعي', ''], [200, 'ب', '2026-11-02', 'يوميات عماله', ''],
+            ['تصفية عهدة 2', '', '', '', ''], [300, 'ج', '2026-11-03', 'يوميات عماله', 'مقاول أحمد'], ['', '', '', '', ''], [50, 'د', '2026-11-04', 'الأمن الصناعي', ''], ['', 'ناقص', '2026-11-05', '', '']]
+    try:
+        a.go('s1'); a.ev("(()=>{const rows=%s,g=guessMap(rows);S.imp={siteId:'s1',kind:'exp',name:'t',rows,headerRow:g.row,map:g.map};buildImport();render()})()" % json.dumps(rows, ensure_ascii=False)); w(400)
+        L = a.ev("S.imp.list.map(x=>[x.rec.amount||0,x.st,x.rec.grp||''])")
+        expect(L[:4] == [[100, 'ok', 'تصفية عهدة أكتوبر'], [200, 'ok', 'تصفية عهدة أكتوبر'], [300, 'ok', 'تصفية عهدة 2'], [50, 'ok', '']] and L[4][1] == 'err' and len(L) == 5, f'العناوين: {L}')
+        expect(a.ev("S.imp.nt['items:يوميات عماله']") == 'day' and a.ev("S.imp.fileTot") == 650, 'نوع اليوميات أو إجمالي الملف')
+        expect(a.p.locator('.imp-prev tr.grp-h').count() == 2 and 'عناوين في الملف (2)' in a.text(), 'العناوين مش ظاهرة في الشاشة')
+        if a.p.locator('[data-impng="items:يوميات عماله"]').count(): a.p.select_option('[data-impng="items:يوميات عماله"]', 'أعمال الخرسانة'); w(300)
+        a.p.click('#impGo'); w(1500)
+        expect(a.ev("[itType('يوميات عماله'),itDay('يوميات عماله'),itNameOpt('يوميات عماله','s1'),itDay('نظافة الموقع')]") == ['lab', True, True, False], 'تسجيل اليوميات')
+        a.ev("S.siteLim=300;render()"); w(300); a.p.click('[data-grpgo="تصفية عهدة أكتوبر"] >> nth=0'); w(300)
+        expect(a.ev("filtered(S.exp.filter(e=>e.siteId==='s1'),'exp').map(e=>e.amount).sort()") == [100, 200] and 'العنوان: تصفية عهدة أكتوبر' in a.text(), 'فلتر العنوان')
+        # تعديل النوع من البند ثم رجوعه
+        a.ev("itSetType('يوميات عماله','lab')"); expect(a.ev("itDay('يوميات عماله')||itNameOpt('يوميات عماله','s1')") is False, 'إلغاء اليوميات'); a.ev("itSetType('يوميات عماله','day')")
+        a.go('__ocert'); w(500); a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='certs';OC.cur='oc1';render()"); w(700)
+        S1 = "S.sites.find(s=>s.id==='s1')"; dt = a.ev("(OC.ce||ocCerts('s1')[0]).data.date")
+        N = a.ev(f"(()=>{{const s={S1},P=ocProj('s1'),T=ocTplOf(P),c=JSON.parse(JSON.stringify(OC.ce||ocCerts('s1')[0]));c.data.date='2027-01-01';const RC=ocRecon(s,P,T,c,ocCalc(c,P,T),ocReview(s)),N=ocNpCalc(s,c,RC);return {{day:N.day,d:N.d,own:N.own,cert:N.cert,h:ocNpCard(s,c,RC).includes('يوميات العمالة'),con:RC.rows.some(o=>o.cons.some(z=>z.paid===300))}}}})()")
+        expect(N['day'] == 500 and abs(N['own'] - N['cert'] - 500 - N['d']) < 0.01 and N['h'] and not N['con'], f'اليوميات في مراجعة النثريات: {N} {dt}')
+        n = a.ev("(()=>{const u=impTemplate(S.sites[0]);return u&&(u.length||u.size||u.byteLength)||0})()"); expect(n > 5000, 'نموذج الاستيراد')
+        a.check('عناوين الاستيراد')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads)]
 
 def main():
     from playwright.sync_api import sync_playwright
