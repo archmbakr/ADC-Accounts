@@ -101,6 +101,25 @@ table.j-t td.date,table.j-t td.num{white-space:nowrap}table.j-t .j-notes{min-wid
 @media (max-width:700px){#ocNp th,#ocNp td{padding:7px 5px;font-size:13px;white-space:normal}#ocNp td.n{white-space:nowrap}#ocNp th{font-size:11.5px}}
 @media (max-width:700px){#prgCard table{min-width:0;width:100%}#prgCard th,#prgCard td{padding:7px 4px;font-size:13px}}
 .imp-new select{max-width:100%;margin:2px 0}.x-ic{font-size:1.25em;line-height:1;font-weight:700}
+/* 26/12 القائمة العلوية ثابتة: الكمبيوتر دائمًا، والموبايل تختفي مع النزول وترجع مع أول سحبة لأعلى */
+@media screen{html{scroll-padding-top:calc(var(--hh,0px) + var(--hs,0px) + 10px)}
+header.top{position:sticky;top:0;z-index:55;padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:9px;transition:transform .18s ease}
+header.top::before{content:"";position:absolute;inset:0 -16px;background:var(--bg);z-index:-1}
+header.top .pop{max-height:calc(100vh - var(--hh,90px) - 76px);max-height:calc(100dvh - var(--hh,90px) - 76px);overflow-y:auto;overscroll-behavior:contain}
+.rail{top:calc(var(--hh,0px) + 12px)}
+#hdrSite{position:absolute;inset-inline:-16px;top:calc(100% + 2px);background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 14px -8px #0005;padding:6px 16px;display:flex;align-items:center;gap:12px;z-index:-1}
+#hdrSite[hidden]{display:none}#hdrSite>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34%;flex:none}#hdrSite .site-tabs{margin:0;flex-wrap:nowrap;overflow-x:auto;min-width:0;scrollbar-width:none}#hdrSite .site-tabs button{white-space:nowrap;padding:5px 11px;min-height:32px;font-size:13.5px}
+@media (max-width:820px){header.top.hdr-up{transform:translateY(calc(-100% - 60px))}}
+@media (min-width:1100px){.oc-secw table.oc-t thead th{top:var(--hh,0px)}}}
+@media print{header.top{position:static}#hdrSite{display:none}}
+.nt-btn .bd:empty{display:none}
+/* 26/12 «بانتظارك» */
+.w-s{margin-bottom:18px}.w-s>h3{font-size:16px;margin:0 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.w-s>h3 span{font-size:13px;border-radius:99px;padding:1px 9px;background:var(--sunk)}.w-s.a>h3 span{background:var(--danger);color:#fff}.w-s>h3 small{font-weight:400;color:var(--muted);font-size:12.5px}
+.w-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:7px;overflow:hidden}.w-h{display:flex;align-items:center;gap:10px;padding:9px 12px}.w-h>.w-tg{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:12px}.w-tg:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+.w-t{flex:1;min-width:0}.w-t b,.w-k b{display:block;font-size:14.5px}.w-t small,.w-k small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.w-n{min-width:38px;height:34px;padding:0 6px;border-radius:9px;display:grid;place-items:center;font-weight:700;background:var(--sunk)}.w-n.a{background:var(--danger-soft);color:var(--danger)}.w-n.b{background:var(--hl-bg);color:var(--hl-fg)}.w-c{color:var(--muted)}
+.w-row button.primary{padding:6px 13px;font-size:13px;white-space:nowrap;min-height:34px}.w-k{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--sunk);flex-wrap:wrap}.w-k>div:first-child{flex:1;min-width:150px}.w-dots{padding:4px 10px;font-weight:700}.w-sn{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap}.w-more{width:100%;border-top:1px solid var(--line)}
+.w-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.w-chips button{border-radius:99px;padding:5px 12px;font-size:13px;min-height:32px}.w-chips button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.wait-card.w-card{border:1px solid var(--line);background:var(--surface);color:var(--fg)}.w-card .w-row{margin:6px 0 0}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"></script><script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" crossorigin="anonymous"><\/script>')</script></head><body>
 <title>ADC حسابات المواقع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -615,6 +634,7 @@ table.reg-t td.rp,table.reg-t th.rp{width:1%;white-space:nowrap;font-size:13px}
     <div class="pop-wrap nt-wrap"><button type="button" id="ntBtn" class="nt-btn" data-pop="ntPop" aria-haspopup="true" aria-expanded="false" hidden title="تنبيهات"><svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"/></svg><b class="bd"></b><span class="sr-only">تنبيهات</span></button><div class="pop nt-pop" id="ntPop" hidden></div></div>
     <button class="ghost hdr-sync" id="hdrSync" type="button" hidden title="رفع ما سجّلته وتحميل آخر البيانات"><span class="ic" aria-hidden="true">↻</span> تحديث</button>
     <button class="ghost hdr-lock" id="hdrLock" type="button" hidden>قفل</button>
+    <div id="hdrSite" hidden></div>
   </header>
   <div id="banner" class="banner" hidden></div>
   <div class="layout">
@@ -5162,23 +5182,23 @@ function waitList(siteId){
   if(typeof CT!=='undefined'&&CT.loaded)for(const c of CT.rows||[]){
     if(c.site_id!==siteId||!ctCanApprove(c))continue;const d=c.data||{};
     const nv={k:'cert',id:c.id,label:'مستخلص رقم '+c.no+' — '+c.contractor};
-    if(d.delReq&&APPU.owner)out.push({t:'طلب حذف مستخلص رقم '+c.no+' — '+c.contractor+' (من '+(d.delReq.by||'')+')',nav:nv});
-    if(c.status==='draft'&&d.overReq&&ctCalc(c).overBlocked)out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': زيادة فوق '+CT_OVER+'% تحتاج إلى موافقة',nav:nv});
-    else if(c.status==='submitted')out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': بانتظار الاعتماد',nav:nv});
-    if(c.edit_req)out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': طلب تعديل',nav:nv});
+    if(d.delReq&&APPU.owner)out.push({t:'طلب حذف مستخلص رقم '+c.no+' — '+c.contractor+' (من '+(d.delReq.by||'')+')',nav:nv,g:'req',at:d.delReq.at});
+    if(c.status==='draft'&&d.overReq&&ctCalc(c).overBlocked)out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': زيادة فوق '+CT_OVER+'% تحتاج إلى موافقة',nav:nv,g:'cert',at:c.updated_at});
+    else if(c.status==='submitted')out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': بانتظار الاعتماد',nav:nv,g:'cert',at:c.updated_at});
+    if(c.edit_req)out.push({t:'مستخلص رقم '+c.no+' — '+c.contractor+': طلب تعديل',nav:nv,g:'req',at:c.updated_at});
   }
   if(typeof CU!=='undefined'&&CU.loaded){
     const cl=custMerged().filter(r=>r.site_id===siteId&&r.kind==='claim'&&r.status==='pending'&&(APPU.owner||(r.manager===me&&myRole()==='user'&&!isAcct())));
-    const by=new Map();for(const r of cl){const n=(r.data||{}).engName||'مهندس';const x=by.get(n)||{n:0,a:0,eng:r.engineer};x.n++;x.a+=+(r.data||{}).amount||0;by.set(n,x)}
-    for(const [n,x] of by)out.push({t:'مصروفات عهدة '+n+': '+x.n+' قيد المراجعة ('+fmt(x.a)+')',nav:{k:'cust',id:x.eng+'|'+siteId,label:'تصفية عهدة '+n}});
+    const by=new Map();for(const r of cl){const n=(r.data||{}).engName||'مهندس';const x=by.get(n)||{n:0,a:0,eng:r.engineer,at:Infinity};x.n++;{const v=+(r.data||{}).at;x.at=Math.min(x.at,v>1.5e12?v:Date.parse(r.updated_at)||Infinity)}x.a+=+(r.data||{}).amount||0;by.set(n,x)}
+    for(const [n,x] of by)out.push({t:'مصروفات عهدة '+n+': '+x.n+' قيد المراجعة ('+fmt(x.a)+')',nav:{k:'cust',id:x.eng+'|'+siteId,label:'تصفية عهدة '+n},g:'cust',n:x.n,amt:x.a,at:x.at});
   }
-  if(APPU.owner)for(const x of waitStoreDel(siteId))out.push(x);
-  if(prCan(siteId)){const G=prGroups().filter(x=>x.sites.has(siteId));for(const x of G)out.push({t:'«'+x.name+'»: '+prWhat(x)+' باسم غير موجود في القائمة — سجّله أو اربطه',nav:{k:'pend',id:x.k,label:'«'+x.name+'» بانتظار التسجيل'}});for(const x of noPriceInv(siteId))out.push(x)}
-  if(typeof soPxInv==='function'&&typeof SO!=='undefined'&&SO.d&&soCanAppr(siteId))for(const x of soPxInv(siteId))out.push(x);
-  {const L=typeof revList==='function'?revList(siteId):[];if(L.length){const h=L.filter(revHold);out.push({t:L.length+(L.length===1?' مصروف':' مصروفات')+' تحت المراجعة'+(h.length?' (منها '+fmt(h.reduce((a,e)=>a+amt(e),0))+' '+CUR+' خارج بنودها)':'')+' — أكمِلها',go:'__review'})}}
-  {const n=typeof trashFresh==='function'?trashFresh(siteId):0;if(n)out.push({t:'حُذفت '+n+(n===1?' حركة':' حركات')+' في هذا الموقع بواسطة غيرك — راجعها في سلة المهملات',go:'__trash'})}
-  if(typeof ocWaitItem==='function'){const w=ocWaitItem(siteId);if(w)out.push(w)}
-  for(const c of S.conflicts||[]){const r=c.mine||{};if((r.siteId||(c.col==='sites'?c.id:''))===siteId)out.push({t:'تعارض في تعديل '+(KIND[c.col]||'حركة')+(r.amount!=null?' '+fmt(amt(r)):''),nav:{k:'conf',site:siteId,label:'تعارض في التعديل'}})}
+  if(APPU.owner)for(const x of waitStoreDel(siteId))out.push({...x,g:'req'});
+  if(prCan(siteId)){const G=prGroups().filter(x=>x.sites.has(siteId));for(const x of G)out.push({t:'«'+x.name+'»: '+prWhat(x)+' باسم غير موجود في القائمة — سجّله أو اربطه',nav:{k:'pend',id:x.k,label:'«'+x.name+'» بانتظار التسجيل'},g:'pr'});for(const x of noPriceInv(siteId))out.push({...x,g:'np'})}
+  if(typeof soPxInv==='function'&&typeof SO!=='undefined'&&SO.d&&soCanAppr(siteId))for(const x of soPxInv(siteId))out.push({...x,g:'px'});
+  {const L=typeof revList==='function'?revList(siteId):[];if(L.length){const h=L.filter(revHold);out.push({t:L.length+(L.length===1?' مصروف':' مصروفات')+' تحت المراجعة'+(h.length?' (منها '+fmt(h.reduce((a,e)=>a+amt(e),0))+' '+CUR+' خارج بنودها)':'')+' — أكمِلها',go:'__review',g:'rev',n:L.length,amt:L.reduce((a,e)=>a+amt(e),0)})}}
+  {const n=typeof trashFresh==='function'?trashFresh(siteId):0;if(n)out.push({t:'حُذفت '+n+(n===1?' حركة':' حركات')+' في هذا الموقع بواسطة غيرك — راجعها في سلة المهملات',go:'__trash',g:'trash',n})}
+  if(typeof ocWaitItem==='function'){const w=ocWaitItem(siteId);if(w)out.push({...w,g:'oc'})}
+  for(const c of S.conflicts||[]){const r=c.mine||{};if((r.siteId||(c.col==='sites'?c.id:''))===siteId)out.push({t:'تعارض في تعديل '+(KIND[c.col]||'حركة')+(r.amount!=null?' '+fmt(amt(r)):''),nav:{k:'conf',site:siteId,label:'تعارض في التعديل'},g:'conf'})}
   return typeof niHas==='function'?out.filter(x=>!niHas(siteId,x.t)):out;
 }
 function waitStoreDel(siteId){
@@ -5194,10 +5214,30 @@ function delNotices(){
   if(typeof CT!=='undefined')for(const c of CT.rows||[])if((c.data||{}).delReq)out.push(`<div class="xbar"><span>طلب حذف مستخلص رقم ${c.no} — ${esc(c.contractor)} (من ${esc(c.data.delReq.by||'')}) — ${esc(siteNameOf(c.site_id))}</span><button class="primary" data-nav="${esc(JSON.stringify({k:'cert',id:c.id,label:'مستخلص رقم '+c.no+' — '+c.contractor}))}">افتح المستخلص</button></div>`);
   return out;
 }
-function waitBadge(siteId){const n=waitList(siteId).length;return n?`<span class="wait-b" title="بانتظارك ${n}">${n}</span>`:''}
+function waitBadge(siteId){const n=waitN(waitList(siteId));return n?`<span class="wait-b" title="بانتظارك ${n}">${n}</span>`:''}
+/* أنواع «بانتظارك»: [القسم، العنوان، زر الإجراء]. a = يحتاج قرارك (وحده يُحسب في الجرس)، b = بيانات ناقصة، c = للعلم */
+const WG={conf:['a','تعارض في التعديل','راجعه'],cust:['a','مصروفات عهدة للاعتماد','راجعها'],cert:['a','مستخلصات مقاولين للاعتماد','افتحه'],req:['a','طلبات حذف وتعديل','افتحه'],px:['a','فروق أسعار في فواتير المخزن','راجعها'],acc:['a','حسابات جديدة','افتح الإعدادات'],dev:['a','أجهزة جديدة','افتح الإعدادات'],quota:['a','طلبات زيادة الحد اليومي',''],
+  rev:['b','مصروفات تحت المراجعة','أكمِلها'],np:['b','فواتير من دون سعر','اكتب السعر'],pr:['b','أسماء غير مسجّلة','سجّلها'],oc:['c','لم تُراجع لمستخلص المالك','افتح المراجعة'],trash:['c','حركات حذفها غيرك','سلة المهملات'],xl:['c','نسخة Excel',''],rep:['c','كشف أسبوعي جديد','']};
+const WS=[['a','يحتاج قرارك','هناك من ينتظر ردك'],['b','بيانات ناقصة','أكمِلها في أي وقت'],['c','للعلم','لا يُحسب في عدد الجرس']];
+const wCnt=L=>L.reduce((a,x)=>a+(x.n||1),0),waitN=L=>wCnt(L.filter(x=>(WG[x.g]||WG.req)[0]==='a'));
+const WU={open:new Set(),all:new Set(),dots:'',site:''};
+function wBtn(x,cls){const l=(WG[x.g]||WG.req)[2];if(x.btn)return x.btn;const at=x.nav?`data-nav="${esc(JSON.stringify(x.nav))}"`:x.sogo?`data-sogo="${esc(x.sogo)}"`:x.go?`data-site="${esc(x.go)}"`:'';return at&&l?`<button type="button" class="${cls||'primary'}" ${at}>${l}</button>`:''}
+function wRows(L,pre){const M=new Map();for(const x of L){const g=WG[x.g]?x.g:'req';if(!M.has(g))M.set(g,[]);M.get(g).push(x)}
+  return Object.keys(WG).filter(g=>M.has(g)).map(g=>{const I=M.get(g),[sec,title]=WG[g],k=pre+g,op=WU.open.has(k),sites=[...new Set(I.map(x=>x.sname).filter(Boolean))],am=I.reduce((a,x)=>a+(x.amt||0),0),
+    at=Math.min(...I.map(x=>{const v=typeof x.at==='number'?x.at:Date.parse(x.at||'');return v>1.5e12?v:Infinity})),dy=isFinite(at)?Math.floor((Date.now()-at)/864e5):0;
+    const sub=[pre?'':sites.length===1?sites[0]:sites.length?ttN(sites.length,'موقع','موقعان','مواقع'):'',am?fmt(am)+' '+CUR:'',sec==='a'&&dy>0?'الأقدم منذ '+ttN(dy,'يوم','يومين','أيام'):''].filter(Boolean).join(' · ')||(I.length===1?I[0].t:'');
+    /* الزر على السطر نفسه: لو عنصر واحد، أو كل العناصر تفتح نفس الصفحة */
+    const one=I.length===1||(I[0].go&&I.every(x=>x.go===I[0].go))?wBtn(I[0]):'',lim=WU.all.has(k)?I.length:30;
+    return `<div class="w-row" data-wg="${g}"><div class="w-h"><button type="button" class="w-tg" data-w="open" data-k="${esc(k)}" aria-expanded="${op}"><span class="w-n ${sec}">${wCnt(I)}</span><span class="w-t"><b>${title}</b><small>${esc(sub)}</small></span><span class="w-c" aria-hidden="true">${op?'▴':'▾'}</span></button>${op?'':one}</div>
+    ${op?I.slice(0,lim).map(x=>{const dk=(x.site||'')+'|'+x.t,d=WU.dots===dk;return `<div class="w-k"><div>${x.sname&&!pre?`<b>${esc(x.sname)}</b>`:''}<small>${esc(x.t)}</small></div>${wBtn(x)}<button type="button" class="ghost w-dots" data-w="dots" data-k="${esc(dk)}" aria-label="خيارات التنبيه" aria-expanded="${d}">⋯</button>${d?`<div class="w-sn">${[['1','تأجيل ليوم'],['7','تأجيل لأسبوع'],['0','تجاهل']].map(([n,l])=>`<button type="button" class="ghost" data-w="snooze" data-d="${n}" data-s="${esc(x.site||'')}" data-t="${esc(x.t)}">${l}</button>`).join('')}</div>`:''}</div>`}).join('')+(I.length>lim?`<button type="button" class="ghost w-more" data-w="all" data-k="${esc(k)}">عرض الكل (${I.length})</button>`:''):''}</div>`}).join('')}
+const wSecs=(L,pre)=>WS.map(([k,h,sub])=>{const I=L.filter(x=>(WG[x.g]||WG.req)[0]===k);return I.length?`<section class="w-s ${k}"><h3>${h} ${k==='c'?'':`<span>${wCnt(I)}</span>`}<small>${sub}</small></h3>${wRows(I,pre)}</section>`:''}).join('');
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-w]');if(!b)return;const a=b.dataset.w,k=b.dataset.k,tg=(S0,v)=>S0.has(v)?S0.delete(v):S0.add(v);
+  if(a==='open')tg(WU.open,k);else if(a==='all')WU.all.add(k);else if(a==='dots')WU.dots=WU.dots===k?'':k;else if(a==='site')WU.site=b.dataset.v;
+  else if(a==='snooze'){WU.dots='';const n=+b.dataset.d;niSet(b.dataset.s,b.dataset.t,true,n?Date.now()+n*864e5:0);return}
+  S.justSaved=true;render()});
 function waitCard(siteId){
-  const L=waitList(siteId);if(!L.length)return '';
-  return `<div class="card wait-card" data-ck="wait-site"><div class="sec-h">🔔 بانتظارك في هذا الموقع (${L.length})</div><ul>${L.map(x=>`<li class="ni-li">${x.nav?`<button type="button" class="linkish" data-nav="${esc(JSON.stringify(x.nav))}">${esc(x.t)} ←</button>`:x.sogo?`<button type="button" class="linkish" data-sogo="${esc(x.sogo)}">${esc(x.t)}</button>`:x.go?`<button type="button" class="linkish" data-site="${x.go}">${esc(x.t)}</button>`:esc(x.t)}${niBtn(siteId,x.t)}</li>`).join('')}</ul></div>`;
+  const L=waitList(siteId).map(x=>({...x,site:siteId}));if(!L.length)return '';const n=waitN(L);
+  return `<div class="card wait-card w-card" data-ck="wait-site"><div class="sec-h">🔔 بانتظارك في هذا الموقع${n?` (${n})`:''}</div>${wRows(L,siteId+'|')}</div>`;
 }
 
 /* ===================== وضع تسجيل البيانات القديمة لكل موقع (10 نوفمبر) =====================
@@ -5232,7 +5272,7 @@ const NI={m:new Map(),at:0,missing:false,busy:false};
 try{for(const [k,v] of (appLs('adc_nign_v1')||[]))NI.m.set(k,v)}catch(e){}
 const niTxt=h=>String(h||'').replace(/<button[\s\S]*?<\/button>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 const niKey=(site,t)=>(site||'')+'|'+String(t||'').trim();
-const niHas=(site,t)=>{const v=NI.m.get(niKey(site,t));return !!v&&!v.gone};
+const niHas=(site,t)=>{const v=NI.m.get(niKey(site,t));return !!v&&!v.gone&&(!v.until||v.until>Date.now())};
 function niSave(){appLs('adc_nign_v1',[...NI.m])}
 async function niLoad(force){
   if(!APP||!SB||NI.missing||NI.busy||!navigator.onLine||!APPU.me)return;if(!force&&Date.now()-NI.at<120e3)return;NI.busy=true;NI.at=Date.now();
@@ -5240,25 +5280,25 @@ async function niLoad(force){
     if(r.error){if(/notice_ignores|relation|does not exist|schema cache/i.test(r.error.message||''))NI.missing=true;return}
     const srv=new Map((r.data||[]).map(x=>[x.key,x.data||{}]));let ch=false;
     const up=[...NI.m].filter(([k,v])=>!srv.has(k)&&!v.gone);
-    for(const [k,v] of srv)if(!NI.m.has(k)){NI.m.set(k,v);ch=true}
+    for(const [k,v] of srv){const o=NI.m.get(k);if(!o||(!o.gone&&(v.at||0)>(o.at||0))){NI.m.set(k,v);ch=true}}
     for(const [k,v] of [...NI.m])if(v.gone){try{const d=await SB.from('notice_ignores').delete().eq('user_id',APPU.me.id).eq('key',k);if(!d.error){NI.m.delete(k);ch=true}}catch(e){}}
     if(up.length)try{await SB.from('notice_ignores').upsert(up.map(([k,v])=>({user_id:APPU.me.id,key:k,data:v})),{onConflict:'user_id,key'})}catch(e){}
     niSave();if(ch){WAITM={at:0,v:null};renderSoon()}}
   catch(e){}finally{NI.busy=false}
 }
-async function niSet(site,t,on){const k=niKey(site,t);const live=APP&&SB&&!NI.missing&&APPU.me&&navigator.onLine;
-  if(on){const s=S.sites.find(x=>x.id===site);const v={t:String(t||'').trim(),site:site||'',sname:s?s.name:'',at:Date.now(),by:myBy()};NI.m.set(k,v);niSave();
+async function niSet(site,t,on,until){const k=niKey(site,t);const live=APP&&SB&&!NI.missing&&APPU.me&&navigator.onLine;
+  if(on){const s=S.sites.find(x=>x.id===site);const v={t:String(t||'').trim(),site:site||'',sname:s?s.name:'',at:Date.now(),by:myBy(),...(until?{until}:{})};NI.m.set(k,v);niSave();
     WAITM={at:0,v:null};S.justSaved=true;renderSoon()
     if(live)try{await SB.from('notice_ignores').upsert({user_id:APPU.me.id,key:k,data:v},{onConflict:'user_id,key'})}catch(e){}}
   else{const v=NI.m.get(k);if(v)NI.m.set(k,{...v,gone:1});niSave();WAITM={at:0,v:null};S.justSaved=true;renderSoon()
     let ok=!live&&(NI.missing||!APP);if(live)try{const r=await SB.from('notice_ignores').delete().eq('user_id',APPU.me.id).eq('key',k);ok=!r.error}catch(e){}
     if(ok){NI.m.delete(k);niSave()}}}
-const niList=()=>[...NI.m.entries()].filter(([,v])=>!v.gone).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+const niList=()=>[...NI.m.entries()].filter(([,v])=>!v.gone&&(!v.until||v.until>Date.now())).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
 const niBtn=(site,t)=>`<button type="button" class="ghost ni-x" data-niign="${esc(site||'')}" data-t="${esc(String(t||'').trim())}" title="تجاهل هذا التنبيه">تجاهل</button>`;
 function niRender(){const L=niList();
-  $('#pane').innerHTML=`<div class="pane-h"><h2>تنبيهات تم تجاهلها ${L.length?`<span class="cnt">(${L.length})</span>`:''}</h2><div class="actions"><button type="button" class="ghost" data-site="__wait">بانتظارك</button></div></div>
-  <p class="note">التنبيه الذي تتجاهله لا يظهر في «بانتظارك» ولا يُحسب في العدد. إذا تغيّر التنبيه (عدد أو مبلغ أو حالة جديدة) يظهر مرة أخرى تلقائيًا. التجاهل خاص بحسابك فقط${NI.missing?'، ومحفوظ على هذا الجهاز فقط إلى أن يُشغَّل ملف تحديث قاعدة البيانات':''}.</p>
-  ${L.length?`<div class="card"><ul class="ni-list" style="list-style:none;margin:0;padding:0">${L.map(([k,v])=>`<li style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:220px">${v.sname?`<b>${esc(v.sname)}</b> · `:v.site?'':'<b>عام</b> · '}${esc(v.t)}<br><span class="note">تم التجاهل ${esc(stamp(v.at))}</span></div><button type="button" class="primary" data-niback="${esc(k)}">إرجاع</button></li>`).join('')}</ul></div>`:'<div class="blank" style="padding:28px"><h3>لا توجد تنبيهات متجاهلة.</h3><p>استخدم زر «تجاهل» بجانب أي تنبيه في «بانتظارك» لإخفائه.</p></div>'}`}
+  $('#pane').innerHTML=`<div class="pane-h"><h2>التنبيهات المؤجلة ${L.length?`<span class="cnt">(${L.length})</span>`:''}</h2><div class="actions"><button type="button" class="ghost" data-site="__wait">بانتظارك</button></div></div>
+  <p class="note">التنبيه المؤجل أو المتجاهل لا يظهر في «بانتظارك» ولا يُحسب في العدد، والمؤجل يعود وحده في موعده. إذا تغيّر التنبيه (عدد أو مبلغ أو حالة جديدة) يظهر مرة أخرى تلقائيًا. التجاهل خاص بحسابك فقط${NI.missing?'، ومحفوظ على هذا الجهاز فقط إلى أن يُشغَّل ملف تحديث قاعدة البيانات':''}.</p>
+  ${L.length?`<div class="card"><ul class="ni-list" style="list-style:none;margin:0;padding:0">${L.map(([k,v])=>`<li style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:220px">${v.sname?`<b>${esc(v.sname)}</b> · `:v.site?'':'<b>عام</b> · '}${esc(v.t)}<br><span class="note">${v.until?'مؤجل حتى '+esc(stamp(v.until)):'تم التجاهل '+esc(stamp(v.at))}</span></div><button type="button" class="primary" data-niback="${esc(k)}">إرجاع</button></li>`).join('')}</ul></div>`:'<div class="blank" style="padding:28px"><h3>لا توجد تنبيهات مؤجلة.</h3><p>من «⋯» بجانب أي تنبيه في «بانتظارك» يمكنك تأجيله أو تجاهله.</p></div>'}`}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-niign],[data-niback]');if(!b)return;ev.preventDefault();ev.stopPropagation();
   if(b.dataset.niback!=null){const v=NI.m.get(b.dataset.niback);if(v)niSet(v.site,v.t,false);return}
   niSet(b.dataset.niign,b.dataset.t,true)},true);
@@ -9901,7 +9941,7 @@ function uiDecorateMenu(){
   tm.querySelectorAll('.site-btn').forEach(b=>{const id=b.dataset.site;if(!id||b.querySelector('.ui-ic'))return;
     b.insertAdjacentHTML('afterbegin',uiIcon(id));const t=b.querySelector('.t');if(t){if(!t.textContent.trim())t.remove();else t.classList.add('cnt')}});
   const tr=tm.querySelector('[data-site="__trash"]');
-  if(APP&&!appIsEngineer()){const n=waitAll().n,ex=tm.querySelector('[data-site="__wait"]');if(ex&&!n)ex.remove();if(n){const h=`<button class="site-btn jbtn wait-m" role="menuitem" data-site="__wait" aria-current="${S.sel==='__wait'}">${uiIcon('__wait')}<span class="n">بانتظارك</span><span class="t cnt">${n}</span></button>`;if(ex)ex.outerHTML=h;else tm.insertAdjacentHTML('afterbegin',h)}}
+  if(APP&&!appIsEngineer()){const W=waitAll(),n=W.n,ex=tm.querySelector('[data-site="__wait"]');if(ex&&!W.tot)ex.remove();if(W.tot){const h=`<button class="site-btn jbtn wait-m" role="menuitem" data-site="__wait" aria-current="${S.sel==='__wait'}">${uiIcon('__wait')}<span class="n">بانتظارك</span>${n?`<span class="t cnt">${n}</span>`:''}</button>`;if(ex)ex.outerHTML=h;else tm.insertAdjacentHTML('afterbegin',h)}}
   {const R=revMine(),n=R.reduce((a,x)=>a+x.list.length,0),ex=tm.querySelector('[data-site="__review"]');if(ex&&!n)ex.remove();
    if(n&&!ex)(tr?tr.insertAdjacentHTML.bind(tr,'beforebegin'):tm.insertAdjacentHTML.bind(tm,'beforeend'))(`<button class="site-btn jbtn" role="menuitem" data-site="__review" aria-current="${S.sel==='__review'}">${uiIcon('__review')}<span class="n">تحت المراجعة</span><span class="t cnt">${n}</span></button>`)}
   if(APP&&typeof implList==='function'&&implList().length&&!tm.querySelector('[data-site="__imports"]'))(tr?tr.insertAdjacentHTML.bind(tr,'beforebegin'):tm.insertAdjacentHTML.bind(tm,'beforeend'))(`<button class="site-btn jbtn" role="menuitem" data-site="__imports" aria-current="${S.sel==='__imports'}">${uiIcon('__imports')}<span class="n">سجل الاستيراد</span></button>`);
@@ -9942,10 +9982,16 @@ function uiNotices(){
 let WAITM={at:0,v:null};
 function waitAll(){if(Date.now()-WAITM.at<400&&WAITM.v)return WAITM.v;WAITM={at:Date.now(),v:waitAll0()};return WAITM.v}
 function waitAll0(){
-  if(!APP||appIsEngineer())return {groups:[],gen:[],n:0};
-  let groups=S.sites.map(s=>({site:s,items:waitList(s.id)})).filter(g=>g.items.length),gen=[];{const bar=excelBar();if(bar&&!bar.includes('xbar ok'))gen.push(bar)}if(typeof quNotices==='function')gen.push(...quNotices());if(NT.repNew)gen.push(`<div class="xbar"><span>يوجد كشف أسبوعي جديد.</span><button class="primary" data-site="__settings">احفظه من الإعدادات</button></div>`);
-  if(typeof niHas==='function')gen=gen.filter(h=>!niHas('',niTxt(h)));
-  return {groups,gen,n:groups.reduce((a,g)=>a+g.items.length,0)+gen.length};
+  if(!APP||appIsEngineer())return {L:[],n:0,tot:0};
+  const L=[];for(const s of S.sites)for(const x of waitList(s.id))L.push({...x,site:s.id,sname:s.name});
+  const bar=(g,h)=>{const m=h.match(/<button[\s\S]*?<\/button>/);return {g,t:niTxt(h),btn:m?m[0]:''}},gen=[];
+  if(typeof newAccList==='function')for(const m of newAccList())gen.push({g:'acc',t:(m.name||'بدون اسم')+' — '+(m.email||''),go:'__settings',at:m.created_at});
+  if(APPU.owner)for(const d of DV.rows||[])if(d.status==='pending')gen.push({g:'dev',t:devName(d.user_id)+' — '+(d.label||'جهاز'),go:'__settings',at:d.first_seen});
+  if(typeof quNotices==='function')for(const h of quNotices())gen.push(bar('quota',h));
+  {const h=excelBar();if(h&&!h.includes('xbar ok'))gen.push(bar('xl',h))}
+  if(NT.repNew)gen.push({g:'rep',t:'يوجد كشف أسبوعي جديد.',btn:'<button type="button" class="primary" data-site="__settings">احفظه من الإعدادات</button>'});
+  L.push(...(typeof niHas==='function'?gen.filter(x=>!niHas('',x.t)):gen));
+  return {L,n:waitN(L),tot:L.length};
 }
 /* ================= مستخلص المالك (31 أكتوبر) =================
    جدول owner_docs: tpl = نموذج مستخلص، proj = ملف مستخلص المشروع لكل موقع، cert = مستخلص.
@@ -10097,7 +10143,7 @@ const OCWC=new Map(),ocWaitClear=()=>{OCWC.clear();ntSoon()};
 let NTT=null;function ntSoon(){clearTimeout(NTT);NTT=setTimeout(()=>{try{if(!APP||appIsEngineer()||typeof uiNoticeBtn!=='function')return;OCWC.clear();rMemoClear();uiNoticeBtn([])}catch(e){}},900)}
 function ocWaitItem(siteId){if(S.sel==='__ocert'&&!OC.cur)return ocWaitItem0(siteId);const c=OCWC.get(siteId);if(c&&Date.now()-c.t<20000)return c.v;const v=ocWaitItem0(siteId);OCWC.set(siteId,{t:Date.now(),v});return v}
 function ocWaitItem0(siteId){if(!OC||!ocCan()||!OC.loaded)return null;const site=S.sites.find(s=>s.id===siteId);if(!site||!revCan(siteId)||!ocProj(siteId))return null;const R=ocReview(site);if(!R||R.needStart||!R.n)return null;
-  return {t:'مستخلص المالك: '+R.n+' '+(R.n===1?'فاتورة أو مصروف':'فواتير ومصروفات')+' لم تُراجع بعد'+(R.chg.length?' (منها '+R.chg.length+' عُدِّلت بعد مستخلص معتمد)':''),nav:{k:'ocrev',site:siteId,label:'المراجعة قبل مستخلص المالك'}}}
+  return {n:R.n,t:'مستخلص المالك: '+R.n+' '+(R.n===1?'فاتورة أو مصروف':'فواتير ومصروفات')+' لم تُراجع بعد'+(R.chg.length?' (منها '+R.chg.length+' عُدِّلت بعد مستخلص معتمد)':''),nav:{k:'ocrev',site:siteId,label:'المراجعة قبل مستخلص المالك'}}}
 /* ---------- حساب المستخلص ---------- */
 const ocPct=l=>l.pct==null||l.pct===''?100:ocNum(l.pct);
 const ocV=l=>r2(ocNum(l.totQ)*ocNum(l.rate)*ocPct(l)/100);
@@ -10752,7 +10798,7 @@ document.addEventListener('paste',ev=>{const t=ev.target;if(!t||!t.dataset||!t.d
   if(!/\t/.test(x)&&!OC_NF.has(f)&&!/<table/i.test(d.getData('text/html')||''))return;ev.preventDefault();ocPaste(t,x)});
 
 /* ---------- التنقل مثل Excel ---------- */
-function ocFocus(e){e.focus();try{e.select()}catch(x){}const r=e.getBoundingClientRect(),b=document.getElementById('ocBar'),lim=innerHeight-(b?b.getBoundingClientRect().height+12:0);if(r.bottom>lim||r.top<60)e.scrollIntoView({block:'center'})}
+function ocFocus(e){e.focus();try{e.select()}catch(x){}const r=e.getBoundingClientRect(),b=document.getElementById('ocBar'),lim=innerHeight-(b?b.getBoundingClientRect().height+12:0);if(r.bottom>lim||r.top<60+hdrH())e.scrollIntoView({block:'center'})}
 function ocMoveCell(t,k){let to;if(t.dataset.ocpaper!=null){if(k!=='up'&&k!=='down')return false;const L=[...document.querySelectorAll('[data-ocpaper]')];to=L[L.indexOf(t)+(k==='down'?1:-1)]}
   else{const f=t.dataset.cl.split('|')[1];if(k==='up'||k==='down'){const L=[...document.querySelectorAll('#pane [data-cl]')].filter(e=>e.dataset.cl.endsWith('|'+f));to=L[L.indexOf(t)+(k==='down'?1:-1)]}
     else{const L=[...t.closest('tr').querySelectorAll('[data-cl]')].filter(e=>!e.dataset.cl.endsWith('|noOv'));to=L[L.indexOf(t)+(k==='next'?1:-1)]}}
@@ -11337,17 +11383,36 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||t.id!=='r_grp'|
   const e=igCreate(n);if(e){flash(e,1);t.value='';return}const o=document.createElement('option');o.value=n;o.textContent=n;t.insertBefore(o,t.querySelector('option[value="__newg"]'));t.value=n;flash('أُضيف البند العام «'+n+'».')});
 
 function renderWaiting(){
-  const W=waitAll();
-  const li=(x,site)=>`<li class="ni-li">${x.nav?`<button type="button" class="linkish" data-nav="${esc(JSON.stringify(x.nav))}">${esc(x.t)} ←</button>`:x.sogo?`<button type="button" class="linkish" data-sogo="${esc(x.sogo)}">${esc(x.t)} ←</button>`:x.go?`<button type="button" class="linkish" data-site="${x.go}">${esc(x.t)} ←</button>`:esc(x.t)}${niBtn(site,x.t)}</li>`;
-  const nIg=niList().length;
-  $('#pane').innerHTML=`<div class="pane-h"><h2>بانتظارك ${W.n?`<span class="cnt">(${W.n})</span>`:''}</h2><div class="actions"><button type="button" class="ghost" data-site="__ignored">تنبيهات تم تجاهلها${nIg?' ('+nIg+')':''}</button></div></div>
-  ${W.gen.length?`<div class="card"><div class="sec-h">عام</div>${W.gen.map(h=>`<div class="ni-gen">${h}<div class="ni-gx">${niBtn('',niTxt(h))}</div></div>`).join('')}</div>`:''}
-  ${W.groups.map(g=>`<div class="card wait-card"><div class="sec-h"><button type="button" class="linkish" data-site="${esc(g.site.id)}"><b>${esc(g.site.name)}</b></button> <span class="cnt">(${g.items.length})</span></div><ul>${g.items.map(x=>li(x,g.site.id)).join('')}</ul></div>`).join('')}
-  ${W.n?'':'<div class="blank" style="padding:28px"><h3>لا يوجد شيء بانتظارك الآن.</h3><p>كل ما يحتاج قرارك (اعتماد، طلبات حذف، أسماء بانتظار التسجيل، فواتير من دون سعر، مصروفات تحت المراجعة…) يظهر هنا.</p></div>'}`;
+  const W=waitAll(),nIg=niList().length,by=new Map();for(const x of W.L)if(x.site){const o=by.get(x.site)||{id:x.site,name:x.sname,L:[]};o.L.push(x);by.set(x.site,o)}
+  if(WU.site&&!by.has(WU.site))WU.site='';const L=WU.site?W.L.filter(x=>x.site===WU.site):W.L;
+  $('#pane').innerHTML=`<div class="pane-h"><h2>بانتظارك ${W.n?`<span class="cnt">(${W.n})</span>`:''}</h2><div class="actions"><button type="button" class="ghost" data-site="__ignored">التنبيهات المؤجلة${nIg?' ('+nIg+')':''}</button></div></div>
+  ${by.size>1?`<div class="w-chips"><button type="button" data-w="site" data-v="" aria-pressed="${!WU.site}">كل المواقع</button>${[...by.values()].map(o=>{const n=waitN(o.L);return `<button type="button" data-w="site" data-v="${esc(o.id)}" aria-pressed="${WU.site===o.id}">${esc(o.name)}${n?' · '+n:''}</button>`}).join('')}</div>`:''}
+  ${wSecs(L,'')}
+  ${W.tot?'':'<div class="blank" style="padding:28px"><h3>لا يوجد شيء بانتظارك الآن.</h3><p>كل ما يحتاج قرارك (اعتماد، طلبات حذف وتعديل، فروق أسعار) أو تنقصه بيانات يظهر هنا.</p></div>'}`;
 }
+/* ===== 26/12 القائمة العلوية الثابتة + شريط الموقع تحتها لما التابات تطلع برا الشاشة ===== */
+const HDR={y:0,up:false,h:0};
+const hdrEl=()=>document.querySelector('header.top');
+/* آخر نقطة يغطيها الهيدر من أعلى الشاشة */
+function hdrH(){const h=hdrEl();if(!h||HDR.up||getComputedStyle(h).position!=='sticky')return 0;const s=document.getElementById('hdrSite');return h.offsetHeight+(s&&!s.hidden?s.offsetHeight:0)}
+function hdrSize(){const h=hdrEl();if(!h)return;const v=h.offsetHeight;if(v!==HDR.h){HDR.h=v;document.documentElement.style.setProperty('--hh',v+'px')}}
+function hdrSite(){const box=document.getElementById('hdrSite'),h=hdrEl();if(!box||!h)return;
+  const t=document.querySelector('#pane .site-tabs'),fs=t&&t.querySelector('[data-fs]'),site=fs&&S.sites.find(x=>x.id===fs.dataset.fs),on=!!site&&t.getBoundingClientRect().bottom<h.offsetHeight&&window.scrollY>40;
+  if(on){const sel=t.querySelector('[aria-selected="true"]'),k=site.id+'|'+site.name+'|'+(sel?sel.textContent:'')+'|'+t.children.length;if(box.dataset.k!==k){box.dataset.k=k;box.innerHTML='<b>'+esc(site.name)+'</b>'+t.outerHTML}}
+  if(box.hidden===on)box.hidden=!on;
+  /* مساحة الشريط محجوزة عند أي انتقال داخل صفحة موقع، حتى لو لم يظهر بعد */
+  const v=site?(on?box.offsetHeight:46)+'px':'0px';if(HDR.s!==v){HDR.s=v;document.documentElement.style.setProperty('--hs',v)}}
+function hdrScroll(){const h=hdrEl();if(!h)return;const y=Math.max(0,window.scrollY),d=y-HDR.y,open=h.querySelector('.pop:not([hidden])')||h.contains(document.activeElement)&&document.activeElement.matches('input,select');
+  let up=HDR.up;if(y<HDR.h||open||!uiMobile())up=false;else if(d>8)up=true;else if(d<-8)up=false;
+  if(Math.abs(d)>8||y<HDR.h)HDR.y=y;if(up!==HDR.up){HDR.up=up;h.classList.toggle('hdr-up',up)}hdrSite()}
+{let t=0;window.addEventListener('scroll',()=>{if(!t)t=requestAnimationFrame(()=>{t=0;hdrScroll()})},{passive:true});window.addEventListener('resize',()=>{hdrSize();hdrScroll()});
+ if(typeof ResizeObserver==='function'&&hdrEl())new ResizeObserver(hdrSize).observe(hdrEl());hdrSize()}
+document.addEventListener('focusin',ev=>{const h=hdrEl();if(HDR.up&&h&&h.contains(ev.target)){HDR.up=false;h.classList.remove('hdr-up')}});
+/* capture: لأن إعادة الرسم تبدّل محتوى الشريط قبل ما الضغطة توصل هنا */
+document.addEventListener('click',ev=>{if(ev.target.closest('#hdrSite [data-stabgo]'))setTimeout(()=>window.scrollTo({top:0}),0)},true);
 function uiNoticeBtn(list){
   const b=$('#ntBtn'),p=$('#ntPop');if(!b||!p)return;
-  if(APP&&!appIsEngineer()){const n=waitAll().n;b.removeAttribute('data-pop');b.dataset.site='__wait';b.title='بانتظارك ('+n+')';b.setAttribute('aria-label','بانتظارك: '+n);b.removeAttribute('aria-expanded');b.removeAttribute('aria-haspopup');b.hidden=!n;b.querySelector('.bd').textContent=n||'';p.hidden=true;return}
+  if(APP&&!appIsEngineer()){const W=waitAll(),n=W.n;b.removeAttribute('data-pop');b.dataset.site='__wait';b.title='بانتظارك ('+n+')';b.setAttribute('aria-label','بانتظارك: '+n);b.removeAttribute('aria-expanded');b.removeAttribute('aria-haspopup');b.hidden=!W.tot;b.querySelector('.bd').textContent=n||'';p.hidden=true;return}
   b.hidden=!list.length;b.querySelector('.bd').textContent=list.length||'';
   p.innerHTML=list.length?list.join(''):'<p class="note">لا توجد تنبيهات.</p>';
 }
@@ -11497,7 +11562,7 @@ function render(){if(ocTyping()){ocTyLater();return}rMemoClear();
   if(APP&&APPU.bioAsk&&!appBioCfg()&&!lsGet('adc_bio_ask_v1')&&!appIsEngineer()){$('#pane').insertAdjacentHTML('afterbegin',`<div class="bio-ask"><span aria-hidden="true">🔒</span><b>افتح التطبيق بالبصمة بدل كلمة المرور على الجهاز ده؟</b><button class="primary" type="button" data-bioask="go">تفعيل</button><button class="ghost" type="button" data-bioask="no">مش دلوقتي</button></div>`)}
   if(APP&&typeof quNote==='function'){const q=quNote();if(q)$('#pane').insertAdjacentHTML('afterbegin',q)}
   if(APP&&typeof entBar==='function'){const cur=S.sites.some(x=>x.id===S.sel)?S.sel:((S.sel==='__store'||appIsEngineer())&&typeof SO!=='undefined'?SO.site:'');const eb=entBar(cur);if(eb)$('#pane').insertAdjacentHTML('afterbegin',eb)}
-  if(APP&&!appIsEngineer()&&typeof newAccCard==='function'){const c=newAccCard();if(c)$('#pane').insertAdjacentHTML('afterbegin',c);const d=S.sel==='__settings'?'':devPendCard();if(d)$('#pane').insertAdjacentHTML('afterbegin',d);const lc=typeof sbLimCard==='function'?sbLimCard():'';if(lc)$('#pane').insertAdjacentHTML('afterbegin',lc)}
+  if(APP&&!appIsEngineer()&&typeof newAccCard==='function'){const c=S.sel==='__wait'?'':newAccCard();if(c)$('#pane').insertAdjacentHTML('afterbegin',c);const d=S.sel==='__settings'||S.sel==='__wait'?'':devPendCard();if(d)$('#pane').insertAdjacentHTML('afterbegin',d);const lc=typeof sbLimCard==='function'?sbLimCard():'';if(lc)$('#pane').insertAdjacentHTML('afterbegin',lc)}
   if(APP&&S.sel==='__all'&&typeof recNote==='function'){const c=recNote();if(c)$('#pane').insertAdjacentHTML('afterbegin',c)}
   if(APP&&typeof rejCard==='function'&&(S.sel==='__all'||S.sites.some(x=>x.id===S.sel))){const c=rejCard(S.sel==='__all'?'':S.sel);if(c)$('#pane').insertAdjacentHTML('afterbegin',c)}
   if(APP&&typeof custFailCard==='function'&&(appIsEngineer()||S.sel==='__custody'||S.sites.some(x=>x.id===S.sel))){const c=custFailCard();if(c)$('#pane').insertAdjacentHTML('afterbegin',c)}
@@ -11516,6 +11581,7 @@ function render(){if(ocTyping()){ocTyLater();return}rMemoClear();
   if(focusId){const el=document.getElementById(focusId);if(el&&(el.tagName==='INPUT'||el.tagName==='SELECT')&&el.type!=='file')el.focus()}
   if(ftKeep){const el=document.getElementById(ftKeep.id);if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA')){if(el.value!==ftKeep.v)el.value=ftKeep.v;el.focus({preventScroll:true});try{el.setSelectionRange(ftKeep.s,ftKeep.e)}catch(x){}}}
   if(ftY!=null&&Math.abs(window.scrollY-ftY)>2)window.scrollTo(window.scrollX,ftY);
+  hdrSize();hdrSite();
 }
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&S.viewer){S.viewer=null;render()}});
 document.addEventListener('click',ev=>{
