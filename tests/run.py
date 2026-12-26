@@ -1913,10 +1913,70 @@ def t_imp_types(b, port):
     finally:
         a.close()
 
+def wait_seed():
+    sd = batch_b_seed(); x = base_seed(n_cust=60, n_certs=40)
+    sd['custody'] = x['custody']; sd['certs'] = x['certs']
+    n = 0
+    for c in sd['custody']:
+        if c['kind'] == 'claim': c['status'] = 'pending' if n < 6 else 'approved'; n += 1
+    for i, c in enumerate(sd['certs']): c['status'] = 'submitted' if i < 3 else 'approved'
+    sd['store_moves'] = [{'id': 'w%d' % i, 'site_id': 's1', 'kind': 'in', 'date': d(i + 1), 'deleted': False, 'created_at': '2026-11-01T10:00:00Z', 'data': {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': 'sx', 'qty': 1, 'price': 0, 'bon': 'w%d' % i}} for i in range(4)]
+    return sd
+
+def t_waiting(b, port):
+    """«بانتظارك»: سطر لكل نوع في 3 أقسام، والجرس يعدّ القرارات فقط، والفلتر والتأجيل يعملان."""
+    a = App(b, port, wait_seed(), OWNER); w = a.p.wait_for_timeout
+    try:
+        a.ev("Promise.all([soLoad(),ocLoad()]).then(()=>render())"); w(600)
+        a.go('__wait'); w(500); N = a.ev("(()=>{const W=waitAll();return {n:W.n,g:W.L.reduce((o,x)=>(o[x.g]=(o[x.g]||0)+(x.n||1),o),{})}})()")
+        expect(N['g'].get('cust') == 6 and N['g'].get('cert') == 3 and N['g'].get('np') == 4 and N['n'] == 9, f'العدّ غلط: {N}')
+        expect(a.p.inner_text('#ntBtn .bd') == '9', 'الجرس بيعد غير القرارات: ' + a.p.inner_text('#ntBtn .bd'))
+        expect(a.p.locator('[data-wg="np"]').count() == 1 and a.p.locator('.w-k').count() == 0, 'الأنواع مش متجمعة في سطر واحد')
+        expect(a.ev("[...document.querySelectorAll('.w-s')].map(e=>e.className)")[:2] == ['w-s a', 'w-s b'], 'ترتيب الأقسام')
+        a.p.click('[data-wg="np"] [data-w="open"]'); w(200); expect(a.p.locator('[data-wg="np"] .w-k').count() == 4, 'التفاصيل ما اتفتحتش')
+        a.p.click('[data-wg="np"] [data-w="dots"] >> nth=0'); w(150); a.p.click('[data-w="snooze"][data-d="7"]'); w(500)
+        expect(a.p.locator('[data-wg="np"] .w-k').count() == 3 and 'مؤجل' in a.ev("(()=>{const s=S.sel;S.sel='__ignored';render();const t=document.querySelector('#pane').innerText;S.sel=s;render();return t})()"), 'التأجيل ما اشتغلش')
+        a.ev("(()=>{for(const [k,v] of NI.m)v.until=Date.now()-1;WAITM={at:0,v:null};render()})()"); w(200)
+        expect(a.p.locator('[data-wg="np"] .w-k').count() == 4, 'المؤجل ما رجعش في موعده')
+        a.p.click('.w-chips [data-v="s2"]'); w(200); expect(a.p.locator('[data-wg="np"]').count() == 0 and a.p.locator('[data-wg="cust"]').count() == 1, 'فلتر الموقع')
+        a.p.click('.w-chips [data-v=""]'); w(150); a.p.click('[data-wg="cert"] [data-w="open"]'); w(150); a.p.click('[data-wg="cert"] .w-k button.primary >> nth=0'); w(400)
+        expect(a.ev("S.sel") == '__certs', 'زر المستخلص ما فتحوش')
+        a.go('s1'); w(300); expect('بانتظارك في هذا الموقع' in a.p.inner_text('#pane') and a.p.locator('.w-card [data-wg="np"]').count() == 1, 'كارت الموقع')
+        a.check('بانتظارك')
+    finally:
+        a.close()
+
+def t_header(b, port):
+    """القائمة العلوية: ثابتة على الكمبيوتر ومعها شريط الموقع، وعلى الموبايل تختفي مع النزول وترجع مع الصعود."""
+    top = "document.querySelector('header.top').getBoundingClientRect().top"
+    a = App(b, port, base_seed(), OWNER, width=1280); w = a.p.wait_for_timeout
+    try:
+        a.go('s1'); expect(a.p.locator('#hdrSite').is_hidden(), 'شريط الموقع ظاهر من غير لزوم')
+        a.p.mouse.wheel(0, 1500); w(400)
+        expect(a.ev(top) == 0 and a.p.locator('#hdrSite').is_visible() and 'موقع الاختبار 1' in a.p.inner_text('#hdrSite'), 'القائمة مش ثابتة على الكمبيوتر')
+        a.p.click('#menuBtn'); w(200); r = a.ev("(()=>{const e=document.querySelector('#toolMenu').getBoundingClientRect();return [e.top,e.bottom,innerHeight]})()")
+        expect(r[0] > 0 and r[1] <= r[2], f'القائمة المنسدلة خارج الشاشة: {r}')
+        a.p.keyboard.press('Escape'); a.ev("closePops()"); a.p.click('#hdrSite [data-stabgo="sum"]'); w(400)
+        expect(a.ev("S.siteTab") == 'sum' and a.ev("scrollY") < 60, 'تاب الشريط ما اشتغلش')
+        a.ev("document.querySelector('#pane').insertAdjacentHTML('beforeend','<div style=height:900px></div><p id=zz>x</p><div style=height:900px></div>');document.getElementById('zz').scrollIntoView({block:'start'})"); w(300)
+        expect(a.ev("document.getElementById('zz').getBoundingClientRect().top>=hdrH()"), 'الانتقال بيستخبى ورا القائمة')
+        a.check('القائمة الثابتة')
+    finally:
+        a.close()
+    a = App(b, port, base_seed(), OWNER, width=390); w = a.p.wait_for_timeout
+    try:
+        a.go('s1'); a.p.mouse.wheel(0, 1200); w(500)
+        expect(a.ev("document.querySelector('header.top').getBoundingClientRect().bottom") <= 0, 'القائمة ما اختفتش مع النزول')
+        a.p.mouse.wheel(0, -60); w(500); expect(a.ev(top) == 0, 'القائمة ما رجعتش مع الصعود')
+        expect(a.ev("document.documentElement.scrollWidth") <= 391, 'الصفحة خرجت برا عرض الموبايل')
+        a.check('القائمة على الموبايل')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header)]
 
 def main():
     from playwright.sync_api import sync_playwright
