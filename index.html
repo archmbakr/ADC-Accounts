@@ -558,6 +558,7 @@ th.pk,td.pk{width:34px;text-align:center}
 .ch-figs{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:13px;color:var(--muted)}.ch-figs b{display:block;color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums}.ch-figs b.in{color:var(--ok)}.ch-figs b.neg{color:var(--danger)}
 .ch-card h4{font-size:13px;margin:10px 0 4px}.ch-card .tbl-wrap{margin-bottom:6px}
 .sp-prev tr.un td{background:rgba(217,130,43,.07)}
+.rc-card{border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:0 0 12px;break-inside:auto}.rc-ch{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rc-h{margin:0 0 2px;font-size:16px}.rc-pg{min-width:180px;font-size:12px}.rc-bar{height:8px;border-radius:6px;background:var(--sunk,#eee);overflow:hidden;margin-top:4px}.rc-bar i{display:block;height:100%;background:#d9822b}.rc-full .rc-bar i{background:#2e7d4f}.rc-bk{border-radius:8px;margin-top:6px;border-inline-start:4px solid #999;background:rgba(127,127,127,.06)}.rc-bh{display:flex;align-items:center;gap:12px;padding:6px 10px;font-size:14px}.rc-bv{font-size:12px;opacity:.8}.rc-bk.rc-bad{border-color:#c0392b;background:rgba(192,57,43,.08)}.rc-bk.rc-chk{border-color:#d9822b;background:rgba(217,130,43,.09)}.rc-bk.rc-due{border-color:#8a9499}.rc-bk.rc-ok{border-color:#2e7d4f;background:rgba(46,125,79,.06)}.rc-bk.rc-done{border-color:#1D5C86;background:rgba(29,92,134,.08)}.rc-t td,.rc-t th{font-size:13px}.rc-why{font-size:12.5px;max-width:340px}.rc-a{white-space:nowrap}button.sm{padding:3px 9px;font-size:12.5px}.warn-t{color:#c27a1a}.tiles small{font-size:11px;opacity:.8}@media (max-width:700px){.rc-a{white-space:normal}.rc-pg{min-width:0;width:100%}}
 .oth{display:inline-block;font-size:11px;line-height:1.5;padding:0 6px;border-radius:8px;background:rgba(217,130,43,.18);color:#c27a1a;margin-inline-end:4px}
 @media (max-width:560px){.sp-prev table{font-size:12px}.sp-prev th,.sp-prev td{padding:4px 5px}.sp-prev table.inv-t{table-layout:auto}}
 .sp-prev .in{color:#2e7d4f}.sp-prev tr.pay td{background:rgba(46,125,79,.07)}.sp-prev tr.warn-row td{background:rgba(217,130,43,.12)}.sp-prev tr.tot td{font-weight:700;background:var(--sunk)}.warn-box{border:1px solid #e0b252;background:rgba(217,130,43,.1);padding:8px 10px;border-radius:8px;font-size:13px;margin:8px 0}
@@ -964,7 +965,7 @@ function newAccWatch(){if(NEWACC_CH||!SB||!APPU.owner)return;
     APPU.members=null;appLoadMembers()}).subscribe()}catch(e){}}
 setInterval(()=>{if(APPU.owner&&SB&&navigator.onLine&&!document.hidden)appLoadMembers()},10*60*1000);
 /* سجل تحديثات قاعدة البيانات */
-const MIG_KNOWN=[['2026-11-08-notice-ignores','تجاهل التنبيهات','ADC-تحديث-تجاهل-التنبيهات.sql'],['2026-11-09-custody-eng-tech','عهدة مهندس الموقع + المكتب الفني','ADC-إصلاح-عهدة-مهندس-ومكتب-فني.sql'],['2026-11-10-tech-entry-rename','المكتب الفني ووضع التسجيل والأسماء','ADC-تحديث-المكتب-الفني-ووضع-التسجيل-والأسماء.sql'],['2026-11-11-custody-owner-claim','اعتماد العهدة للمدير وصاحب الموقع','ADC-إصلاح-اعتماد-العهدة-للمدير.sql'],['2026-11-13-migrations-table','سجل تحديثات قاعدة البيانات','ADC-الدفعة-3-سجل-التحديثات-وفحص-القواعد.sql'],['2026-11-14-devices-read','موافقة الأجهزة وتضييق القراءة','ADC-الدفعة-3-الأجهزة-وتضييق-القراءة.sql'],['2026-11-14-limits','تنبيه حدود Supabase','ADC-الدفعة-4-حدود-Supabase.sql'],['2026-11-26-cost-review','مراجعة التكاليف','ADC-مراجعة-التكاليف.sql'],['2026-11-27-tech-site-groups','البنود العامة لكل موقع للمكتب الفني','ADC-بنود-المكتب-الفني.sql'],['2026-11-27-oc-delete','حذف مستخلص المالك','ADC-حذف-مستخلص-المالك.sql']];
+const MIG_KNOWN=[['2026-11-08-notice-ignores','تجاهل التنبيهات','ADC-تحديث-تجاهل-التنبيهات.sql'],['2026-11-09-custody-eng-tech','عهدة مهندس الموقع + المكتب الفني','ADC-إصلاح-عهدة-مهندس-ومكتب-فني.sql'],['2026-11-10-tech-entry-rename','المكتب الفني ووضع التسجيل والأسماء','ADC-تحديث-المكتب-الفني-ووضع-التسجيل-والأسماء.sql'],['2026-11-11-custody-owner-claim','اعتماد العهدة للمدير وصاحب الموقع','ADC-إصلاح-اعتماد-العهدة-للمدير.sql'],['2026-11-13-migrations-table','سجل تحديثات قاعدة البيانات','ADC-الدفعة-3-سجل-التحديثات-وفحص-القواعد.sql'],['2026-11-14-devices-read','موافقة الأجهزة وتضييق القراءة','ADC-الدفعة-3-الأجهزة-وتضييق-القراءة.sql'],['2026-11-14-limits','تنبيه حدود Supabase','ADC-الدفعة-4-حدود-Supabase.sql'],['2026-11-26-cost-review','مراجعة التكاليف','ADC-مراجعة-التكاليف.sql'],['2026-11-27-tech-site-groups','البنود العامة لكل موقع للمكتب الفني','ADC-بنود-المكتب-الفني.sql'],['2026-11-27-oc-delete','حذف مستخلص المالك','ADC-حذف-مستخلص-المالك.sql'],['2026-12-29-recon-marks','مراجعات مطابقة الحسابات والمخزن','ADC-مطابقة-الحسابات-والمخزن.sql']];
 const MIG={rows:null,busy:false,missing:false};
 async function migLoad(){if(MIG.busy||!SB||!APPU.owner)return;MIG.busy=true;try{const {data,error}=await SB.from('adc_migrations').select('*').order('name');if(error){MIG.missing=/adc_migrations|does not exist|schema cache/i.test(error.message||'');MIG.rows=[]}else{MIG.rows=data||[];MIG.missing=false}}catch(e){}MIG.busy=false;renderSoon()}
 function migCard(){if(!APPU.owner)return '';if(MIG.rows===null){setTimeout(migLoad,0);return ''}
@@ -2813,6 +2814,7 @@ function ctBoqLines(c){const d=c.data||{};if(Array.isArray(d.boq)&&d.boq.length)
 function ctCodes(lines){let g=0,n=0;const m={};for(const l of lines){const own=String(l.code??'').trim();if(l.kind==='sec'){g++;n=0;m[l.id]=own||String(g)}else{n++;m[l.id]=own||(g?g+'.'+n:String(n))}}return m}
 function ctAutoCodes(lines){return ctCodes(lines.map(l=>({...l,code:''})))}
 function ctPrevOf(c,all){const ch=(all||CT.rows).filter(x=>x.id!==c.id&&ctKey(x)===ctKey(c)&&x.no<c.no).sort((a,b)=>a.no-b.no);return ch.length?ch[ch.length-1]:null}
+const CT_ENTNOTE='قيد المراجعة - لحين مراجعة الدفعات النهائي',ctEntNote=c=>!!c&&typeof entOn==='function'&&entOn(c.site_id);
 const ctCanSeePaid=()=>!appIsEngineer()||(isTechR(myRole())&&Array.isArray(CT.paid));
 function ctPaidLive(c){const d=c.data||{},it=ctItem(c),E=appIsEngineer()?(CT.paid||[]).map((e,i)=>({id:'cp'+i,siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
   return accConPaid(c.site_id,c.contractor,it,d.date||'',E,c)}
@@ -2917,12 +2919,12 @@ function ctFormHTML(){
     ${k&&k.lines.length&&(ctCanApprove({site_owner:(sites.find(x=>x.id===f.site)||{}).owner})||ctBoqMe(f.site))?'<div class="row fw" style="gap:8px"><button type="button" class="ghost" data-ct="fbqline">+ بند تعاقد</button><button type="button" class="ghost" data-ct="fbqxtra">+ بند مستجد</button><span class="note">يُضاف إلى بنود تعاقد المقاول ويظهر في هذا المستخلص مباشرة.</span></div>':''}
     ${k&&k.lines.length?`<label class="chk fw"><input type="checkbox" id="ct_final" ${f.final?'checked':''}> مستخلص ختامي (يُرد معه تأمين الأعمال المحجوز)</label>
     <div class="f fw"><label for="ct_notes">ملاحظات عامة (اختياري)</label><input id="ct_notes" maxlength="200" value="${esc(f.notes||'')}"></div>
-    <div class="fw" id="ctCalc">${ctSumHTML(k)}</div><div class="fw" id="ctOth">${ctOtherHTML(c)}</div>`:''}
+    <div class="fw" id="ctCalc">${ctSumHTML(k,c)}</div><div class="fw" id="ctOth">${ctOtherHTML(c)}</div>`:''}
     <div class="form-foot">${k&&k.lines.length?'<button class="primary" type="submit" data-v="submitted">حفظ وتقديم للاعتماد</button><button type="submit" data-v="draft">حفظ كمسودة</button>':''}<button type="button" data-ct="cancel">إلغاء</button>${CT.msg?`<span class="msg ${CT.msg.ok?'ok':'err'}">${esc(CT.msg.t)}</span>`:''}</div>
     ${k&&k.lines.length?'<p class="note fw">اكتب في «الإجمالي حتى تاريخه» الكمية المنفذة من أول الأعمال حتى اليوم. البند الذي تتركه فارغًا يبقى على كمية المستخلص السابق. يمكن تعديله حتى يعتمده صاحب الموقع؛ بعد الاعتماد لا يُعدَّل إلا إذا فتحه صاحب الموقع أو المدير.</p>':''}
   </form></div>`;
 }
-function ctSumHTML(k){
+function ctSumHTML(k,c){
   const row=(l,v,cls)=>`<tr class="${cls||''}"><td>${l}</td><td class="num">${v}</td></tr>`;
   return `<div class="ct-calc"><table><tbody>
     ${row('إجمالي الأعمال حتى تاريخه',fmt(k.works),'strong')}
@@ -2931,7 +2933,7 @@ function ctSumHTML(k){
     ${k.pct>0?row(k.fin?'تأمين الأعمال (يُرد مع الختامي)':'يُخصم: تأمين أعمال '+k.pct+'%',k.fin?'0':'('+fmt(k.ret)+')'):row('تأمين أعمال','بدون')}
     ${row('يُخصم: خصومات أخرى حتى تاريخه','('+fmt(k.dedCum)+')')}
     ${row('إجمالي الأعمال بعد الخصومات',fmt(k.after),'strong')}
-    ${row('يُخصم: إجمالي السابق صرفه'+(k.frozen?'':' <small>(من المصروفات)</small>'),k.prevPaid==null?'<span class="note">يُحسب عند الاعتماد</span>':'('+fmt(k.prevPaid)+')')}
+    ${row('يُخصم: إجمالي السابق صرفه'+(k.frozen?'':' <small>(من المصروفات)</small>')+(ctEntNote(c)?' <span class="pill pill-neg">'+CT_ENTNOTE+'</span>':''),k.prevPaid==null?'<span class="note">يُحسب عند الاعتماد</span>':'('+fmt(k.prevPaid)+')')}
     ${row('<b>صافي قيمة المستخلص</b>',k.net==null?'—':fmt(k.net),'strong in')}
   </tbody></table></div>`;
 }
@@ -2952,7 +2954,7 @@ function ctBindForm(){
   for(const id of ['#ct_site','#ct_con','#ct_item']){const e=$(id);if(e)e.onchange=()=>{ctReadForm();if(!CT.form.id){CT.form.no=0;CT.form.lines={};CT.form.open=null}render()}}
   const upd=()=>{ctReadForm();const f=CT.form;if(!(f.site&&f.con&&f.item))return;const k=ctCalc(ctFormCert(f));
     for(const r of k.rows)if(r.l.kind!=='sec'){const cell=document.getElementById('ct_r_'+r.l.id);if(cell){cell.textContent=fmt(r.res);const tr=cell.closest('tr');if(tr){tr.classList.toggle('row-neg',!!r.need);tr.classList.toggle('row-over',!!r.over&&!r.need)}}const op=document.getElementById('ct_op_'+r.l.id);if(op)op.innerHTML=ctOverPill(r)}
-    const box=$('#ctCalc');if(box)box.innerHTML=ctSumHTML(k)};
+    const box=$('#ctCalc');if(box)box.innerHTML=ctSumHTML(k,{site_id:f.site})};
   fm.querySelectorAll('input').forEach(e=>{if(e.id!=='ct_final'&&e.type!=='checkbox'&&e.type!=='radio')e.oninput=upd});
   {const e=$('#ct_final');if(e)e.onchange=upd}
   {const ro=$('#ct_reton'),rp=$('#ct_retp');const sync=()=>{const box=document.querySelector('.ct-retp');if(box)box.hidden=!ro.checked;if(ro.checked&&rp&&!(+rp.value>0))rp.value=5;upd();const f=CT.form;if(!(f.site&&f.con&&f.item))return;const k=ctCalc(ctFormCert(f)),v=$('#ct_retv');if(v)v.textContent=k.pct>0?'= '+fmt(k.ret)+' '+CUR+(k.fin?' (يُرد مع الختامي)':''):'بدون تأمين في هذا المستخلص'};
@@ -3111,7 +3113,7 @@ function ctListHTML(all,key){
     if(ap&&c.status==='approved'&&ctNoSnap(c))acts.push(`<button class="ghost" data-ct="snap" data-id="${esc(c.id)}" title="اعتُمد قبل أن يحفظ التطبيق نسخة من البنود مع الاعتماد">ثبّت البنود</button>`);
     if(ap&&c.edit_req)acts.push(`<button class="ghost" data-ct="noreq" data-id="${esc(c.id)}">رفض طلب التعديل</button>`);
     if(mine&&!ap&&c.status==='approved'&&!c.edit_req)acts.push(`<button class="ghost" data-ct="req" data-id="${esc(c.id)}">طلب تعديل</button>`);
-    return `<tr id="ctr_${esc(c.id)}"${CT.hl===c.id?' class="hl"':''}><td><b>${c.no}</b>${d.final?'<span class="pend">ختامي</span>':''}</td><td>${esc(d.siteName||siteNameOf(c.site_id))}</td><td>${esc(c.contractor)}</td><td>${esc(d.item||'')||'<span class="pill pill-neg">دون بند</span>'}</td><td class="date">${esc(d.date||'')}</td><td class="num plain">${fmt(k.works)}</td><td class="num plain">${fmt(r2((+k.ret||0)+(+k.dedCum||0)))}</td><td class="num plain">${fmt(k.after)}</td><td class="num plain">${k.prevPaid==null?'—':fmt(k.prevPaid)}</td><td class="num"><b>${k.net==null?'—':fmt(k.net)}</b>${c.status!=='approved'&&ap?(o=>o?`<div class="note neg" title="دفعات للمقاول نفسه على بند آخر أو باسم قريب">⚠ ${fmt(o.tot)} على بند أو اسم آخر</div>`:'')(ctOther(c)):''}</td><td>${ST_L[c.status]||''}${c.status==='draft'&&d.overReq&&k.overBlocked?'<span class="pill pill-neg">زيادة فوق '+CT_OVER+'% — يحتاج إلى موافقة صاحب الموقع</span>':''}${c.status==='draft'&&d.overRej?'<span class="note"> · المدير رجّعه يراجع الكميات</span>':''}${c.edit_req?'<span class="pend">مطلوب تعديله</span>':''}${c._local?'<span class="pend">على الجهاز</span>':''}</td><td class="acts">${acts.join('')}</td></tr>`}).join('')}
+    return `<tr id="ctr_${esc(c.id)}"${CT.hl===c.id?' class="hl"':''}><td><b>${c.no}</b>${d.final?'<span class="pend">ختامي</span>':''}</td><td>${esc(d.siteName||siteNameOf(c.site_id))}</td><td>${esc(c.contractor)}</td><td>${esc(d.item||'')||'<span class="pill pill-neg">دون بند</span>'}</td><td class="date">${esc(d.date||'')}</td><td class="num plain">${fmt(k.works)}</td><td class="num plain">${fmt(r2((+k.ret||0)+(+k.dedCum||0)))}</td><td class="num plain">${fmt(k.after)}</td><td class="num plain">${k.prevPaid==null?'—':fmt(k.prevPaid)}${ctEntNote(c)?`<div class="note warn-t" style="white-space:normal;font-size:11px">${CT_ENTNOTE}</div>`:''}</td><td class="num"><b>${k.net==null?'—':fmt(k.net)}</b>${c.status!=='approved'&&ap?(o=>o?`<div class="note neg" title="دفعات للمقاول نفسه على بند آخر أو باسم قريب">⚠ ${fmt(o.tot)} على بند أو اسم آخر</div>`:'')(ctOther(c)):''}</td><td>${ST_L[c.status]||''}${c.status==='draft'&&d.overReq&&k.overBlocked?'<span class="pill pill-neg">زيادة فوق '+CT_OVER+'% — يحتاج إلى موافقة صاحب الموقع</span>':''}${c.status==='draft'&&d.overRej?'<span class="note"> · المدير رجّعه يراجع الكميات</span>':''}${c.edit_req?'<span class="pend">مطلوب تعديله</span>':''}${c._local?'<span class="pend">على الجهاز</span>':''}</td><td class="acts">${acts.join('')}</td></tr>`}).join('')}
   </tbody></table></div>${pg.bar}`;
 }
 const ctSort=l=>l.slice().sort((a,b)=>(b.data.date||'').localeCompare(a.data.date||'')||b.no-a.no);
@@ -3219,7 +3221,7 @@ function ctDocBody(c){
     ${k.overVal>0.004?`<tr><td colspan="9" class="tl">منها أعمال زائدة عن التعاقد${k.needVal>0.004?(d.overOk?' (فوق 10% — موافق عليها)':' (أكثر من 10% — تحتاج إلى موافقة صاحب الموقع)'):' (في حدود 10%)'}</td><td class="n">${money(k.overVal)}</td><td></td></tr>`:''}
     ${deds?`<tr class="sec"><td></td><td class="tl" colspan="10">الخصومات</td></tr>${deds}`:''}
     ${tot('إجمالي الأعمال بعد الخصومات',money(k.after))}
-    ${tot('إجمالي السابق صرفه',money(prevPaid))}
+    ${tot('إجمالي السابق صرفه'+(ctEntNote(c)?' ('+CT_ENTNOTE+')':''),money(prevPaid))}
     ${tot('صافي قيمة المستخلص',money(net),'last')}
     </tbody></table>
     <p class="words"><b>صافي قيمة المستخلص:</b> ${money(net)} ج.م — ${arWords(net)}</p>
@@ -5244,6 +5246,7 @@ function waitList(siteId){
   {const L=typeof revList==='function'?revList(siteId):[];if(L.length){const h=L.filter(revHold);out.push({t:L.length+(L.length===1?' مصروف':' مصروفات')+' تحت المراجعة'+(h.length?' (منها '+fmt(h.reduce((a,e)=>a+amt(e),0))+' '+CUR+' خارج بنودها)':'')+' — أكمِلها',go:'__review',g:'rev',n:L.length,amt:L.reduce((a,e)=>a+amt(e),0)})}}
   {const n=typeof trashFresh==='function'?trashFresh(siteId):0;if(n)out.push({t:'حُذفت '+n+(n===1?' حركة':' حركات')+' في هذا الموقع بواسطة غيرك — راجعها في سلة المهملات',go:'__trash',g:'trash',n})}
   if(typeof ocWaitItem==='function'){const w=ocWaitItem(siteId);if(w)out.push({...w,g:'oc'})}
+  if(typeof rcWait==='function'){const w=rcWait(siteId);if(w)out.push(w)}
   for(const c of S.conflicts||[]){const r=c.mine||{};if((r.siteId||(c.col==='sites'?c.id:''))===siteId)out.push({t:'تعارض في تعديل '+(KIND[c.col]||'حركة')+(r.amount!=null?' '+fmt(amt(r)):''),nav:{k:'conf',site:siteId,label:'تعارض في التعديل'},g:'conf'})}
   return typeof niHas==='function'?out.filter(x=>!niHas(siteId,x.t)):out;
 }
@@ -5262,7 +5265,7 @@ function delNotices(){
 }
 function waitBadge(siteId){const n=waitN(waitList(siteId));return n?`<span class="wait-b" title="بانتظارك ${n}">${n}</span>`:''}
 /* أنواع «بانتظارك»: [القسم، العنوان، زر الإجراء]. a = يحتاج قرارك (وحده يُحسب في الجرس)، b = بيانات ناقصة، c = للعلم */
-const WG={conf:['a','تعارض في التعديل','راجعه'],cust:['a','مصروفات عهدة للاعتماد','راجعها'],cert:['a','مستخلصات مقاولين للاعتماد','افتحه'],req:['a','طلبات حذف وتعديل','افتحه'],px:['a','فروق أسعار في فواتير المخزن','راجعها'],acc:['a','حسابات جديدة','افتح الإعدادات'],dev:['a','أجهزة جديدة','افتح الإعدادات'],quota:['a','طلبات زيادة الحد اليومي',''],
+const WG={rcn:['a','بلاغات مطابقة الحسابات والمخزن','افتح التقرير'],conf:['a','تعارض في التعديل','راجعه'],cust:['a','مصروفات عهدة للاعتماد','راجعها'],cert:['a','مستخلصات مقاولين للاعتماد','افتحه'],req:['a','طلبات حذف وتعديل','افتحه'],px:['a','فروق أسعار في فواتير المخزن','راجعها'],acc:['a','حسابات جديدة','افتح الإعدادات'],dev:['a','أجهزة جديدة','افتح الإعدادات'],quota:['a','طلبات زيادة الحد اليومي',''],
   rev:['b','مصروفات تحت المراجعة','أكمِلها'],np:['b','فواتير من دون سعر','اكتب السعر'],pr:['b','أسماء غير مسجّلة','سجّلها'],oc:['c','لم تُراجع لمستخلص المالك','افتح المراجعة'],trash:['c','حركات حذفها غيرك','سلة المهملات'],xl:['c','نسخة Excel',''],rep:['c','كشف أسبوعي جديد','']};
 const WS=[['a','يحتاج قرارك','هناك من ينتظر ردك'],['b','بيانات ناقصة','أكمِلها في أي وقت'],['c','للعلم','لا يُحسب في عدد الجرس']];
 const wCnt=L=>L.reduce((a,x)=>a+(x.n||1),0),waitN=L=>wCnt(L.filter(x=>(WG[x.g]||WG.req)[0]==='a'));
@@ -5921,40 +5924,172 @@ function spMissWhy(o,A){if(!o.k)return 'المصروف من دون اسم مور
   const near=simNames(nm,[...A.SUP].filter(([q])=>q.startsWith(o.site+'|')).map(([,v])=>v.name));
   if(near.length)return 'توجد فواتير باسم قريب: '+near.slice(0,2).join('، ');if(oth.length)return 'فواتيره مسجّلة في موقع آخر: '+oth.slice(0,2).join('، ');
   return 'ليس له أي فاتورة في المخزن'}
-function spMissF(){if(!SO.loaded)return '';const A=spMissAll(spMissSites().sites),its=new Map(),gs=new Set(),ss=new Map();for(const o of A.out){if(o.k)ss.set(o.k,o.sup);if(o.adv)continue;const g=igOf(o.it,igPfOfSite(o.site))||'';if(g)gs.add(g);if(!SP.mg||g===SP.mg)its.set(soNorm(o.it),o.it)}
+/* ===== (55) 29/12: «مطابقة الحسابات والمخزن» — بدل «مشتريات بلا فواتير» =====
+   المطابقة على حساب المورد في كل موقع: فواتير المخزن (بعد المرتجعات وإشعارات الخصم) + مستخلصات المورد المعتمدة (46)
+   قصاد دفعاته (بنود التوريدات + «دفعة مورد تحت الحساب»)، من كل التواريخ حتى «حتى تاريخ».
+   الترتيب: الربط اليدوي ← نفس البند ونفس المبلغ ← نفس البند بالأقدم ← أي بند بالأقدم ← الدفعات من غير اسم مورد بالمبلغ والتاريخ.
+   كل صف = فاتورة (ومعاها الدفعات اللي غطّتها) أو جزء دفعة ما لهوش فاتورة. الحالات: bad فيها فرق / chk تحتاج مراجعة / due مستحق للمورد / ok مطابقة / done تمت المراجعة.
+   المراجعات والربط اليدوي وبلاغات المكتب الفني في جدول recon_marks (kind: rev / link / rep). */
+const RC={rows:[],loaded:false,busy:false,missing:false,err:'',at:0,ob:new Map(),lk:null,tried:false};
+const RC_TOL=()=>Math.max(0,+SP.rtol>=0&&SP.rtol!==''&&SP.rtol!=null?+SP.rtol:10),RC_DAYS=()=>Math.max(1,+SP.rdays||30),RC_DUE=60;
+function rcHash(s){let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+const rcDays=(a,b)=>a&&b?Math.round((Date.parse(b)-Date.parse(a))/864e5):0;
+const rcMe=()=>(APPU&&APPU.me&&APPU.me.id)||'';
+const rcBoss=()=>!!APP&&(APPU.owner||(!appIsEngineer()&&!(typeof isAcct==='function'&&isAcct())));
+async function rcLoad(force){if(!APP||!SB||RC.busy||RC.missing)return;if(!force&&RC.loaded&&Date.now()-RC.at<30e3)return;RC.busy=true;
+  try{const r=await netTO(SB.from('recon_marks').select('*').limit(1000),10000);
+    if(r.error){if(/recon_marks|relation|does not exist|schema cache/i.test(r.error.message||''))RC.missing=true;else RC.err=r.error.message||'';}
+    else{let rows=r.data||[];if(rows.length>=1000&&typeof sbAll==='function'){try{rows=await sbAll('recon_marks')}catch(e){}}RC.rows=rows;RC.err=''}
+    RC.loaded=true;RC.at=Date.now()}catch(e){RC.err='تعذّر الاتصال'}finally{RC.busy=false}if(S.sel==='__stmts'&&SP.type==='miss')render();else if(typeof renderSoon==='function')renderSoon()}
+async function rcnPut(rows){if(!SB||!navigator.onLine){showBanner('تسجيل المراجعة يتطلب اتصالًا بالإنترنت.');return false}
+  try{const r=await netTO(SB.from('recon_marks').upsert(rows),10000);if(r.error){showBanner('لم تُحفظ: '+(r.error.message||''));return false}
+    for(const x of rows){const i=RC.rows.findIndex(z=>z.id===x.id);if(i>=0)RC.rows[i]={...RC.rows[i],...x};else RC.rows.push(x)}return true}catch(e){showBanner('لم تُحفظ: تعذّر الاتصال.');return false}}
+async function rcDel(ids){if(!SB||!navigator.onLine){showBanner('هذا الإجراء يتطلب اتصالًا بالإنترنت.');return false}
+  try{const r=await netTO(SB.from('recon_marks').delete().in('id',ids),10000);if(r.error){showBanner('تعذّر الحذف: '+(r.error.message||''));return false}RC.rows=RC.rows.filter(x=>!ids.includes(x.id));return true}catch(e){showBanner('تعذّر الاتصال.');return false}}
+const rcMark=(kind,key)=>RC.rows.find(x=>x.kind===kind&&(x.data||{}).key===key)||null;
+
+/* الحساب لمجموعة مواقع */
+function rcAll(sites){const ids=new Set(sites.map(s=>s.id)),to=spTo(),tol=RC_TOL(),win=RC_DAYS(),out=[],info={pend:0,hold:0,holdV:0};
+  const tech=spTech(),E0=tech?(()=>{const seen=new Map();return spExp().map(e=>{const h=rcHash([e.siteId,e.contractor,e.item,e.date,amt(e)].join('|')),n=(seen.get(h)||0)+1;seen.set(h,n);return {...e,id:'tp:'+h+'#'+n}})})():(S.exp||[]);
+  const links=RC.rows.filter(x=>x.kind==='link'&&ids.has(x.site_id));
+  for(const site of sites){const sid=site.id;
+    const invs=accInvs({ids:new Set([sid])}).filter(x=>(x.date||'')<=to);info.pend+=invs.filter(x=>x.pend).length;
+    const crs=accCrs({ids:new Set([sid])}).filter(c=>!c.pend&&(c.date||'')<=to);
+    const SUP=new Map(),G=k=>{let o=SUP.get(k);if(!o)SUP.set(k,o={k,name:'',I:[],P:[]});return o};
+    for(const x of invs){if(x.pend)continue;const o=G(x.sk);o.name=o.name||spShow(x.sup);o.I.push({id:'i:'+x.k,src:'inv',x,date:x.date||'',sitem:String(x.sitem||'').trim(),due:r2(x.due),left:r2(x.due),no:x.inv||'',bad:x.bad,cr:0,pcs:[]})}
+    /* (46) مستخلصات المورد المعتمدة على بند توريدات = فواتير */
+    const last=new Map();if(typeof CT!=='undefined'&&CT.loaded)for(const r of CT.rows||[]){if(r.site_id!==sid||r.status!=='approved'||((r.data||{}).date||'')>to)continue;const it=ctItem(r);if(!it||!itNeedSup(it))continue;const k=ctKey(r),p=last.get(k);if(!p||(+r.no||0)>(+p.no||0))last.set(k,r)}
+    for(const r of last.values()){let kc=null;try{kc=ctCalc(r)}catch(e){}if(!kc)continue;const o=G(accN(r.contractor));o.name=o.name||r.contractor;o.I.push({id:'c:'+r.id,src:'cert',cert:r,date:(r.data||{}).date||'',sitem:ctItem(r),due:r2(kc.after),left:r2(kc.after),no:'مستخلص رقم '+r.no,bad:0,cr:0,pcs:[]})}
+    for(const c of crs){const o=SUP.get(c.sk);if(!o)continue;let v=r2(c.val);const L=o.I.filter(i=>i.src==='inv'&&soNorm(i.sitem)===soNorm(c.sitem)&&i.date<=c.date).sort((a,b)=>b.date.localeCompare(a.date));
+      for(const i of L){if(v<=0.004)break;const t=Math.min(v,Math.max(0,i.left));i.left=r2(i.left-t);i.due=r2(i.due-t);i.cr=r2(i.cr+t);v=r2(v-t)}}
+    for(const e of E0){if(e.siteId!==sid||e.deleted||e._priv||(e.date||'')>to)continue;
+      if(e.review&&e.review.hold){if(itNeedSup(e.review.item||'')){info.hold++;info.holdV=r2(info.holdV+amt(e))}continue}
+      const k=accN(e.contractor||''),it=String(e.item||'').trim();
+      if(!(e.item===PAY_ITEM||itNeedSup(it)||(k&&SUP.has(k)&&SUP.get(k).I.some(i=>i.src==='cert'&&regNormK(i.sitem)===regNormK(it)))))continue;
+      if(isPay(e.item)&&e.item!==PAY_ITEM)continue;
+      const o=G(k);if(!o.name)o.name=spShow(e.contractor||'');o.P.push({e,id:e.id,date:e.date||'',item:it,amt:r2(amt(e)),left:r2(amt(e)),acc:e.item===PAY_ITEM})}
+    const give=(p,i,f)=>{const t=r2(Math.min(p.left,Math.max(0,i.left)));if(t<=0.004)return;p.left=r2(p.left-t);i.left=r2(i.left-t);i.pcs.push({p,amt:t,...f})};
+    const byD=(a,b)=>a.date.localeCompare(b.date)||((a.e&&a.e.created)||0)-((b.e&&b.e.created)||0);
+    {const AP=new Map(),AI=new Map();for(const o of SUP.values()){o.I.sort(byD);o.P.sort(byD);for(const p of o.P)AP.set(p.id,p);for(const i of o.I)AI.set(i.id,i)}
+      for(const l of links){if(l.site_id!==sid)continue;const d=l.data||{},p=AP.get(d.pay),i=AI.get(d.inv);if(p&&i)give(p,i,{man:1})}}
+    for(const o of SUP.values()){if(!o.k)continue;
+      for(const p of o.P){if(p.acc||p.left<=tol)continue;const C=o.I.filter(i=>!i.pcs.length&&soNorm(i.sitem)===soNorm(p.item)&&Math.abs(i.left-p.left)<=tol);if(!C.length)continue;C.sort((a,b)=>Math.abs(rcDays(a.date,p.date))-Math.abs(rcDays(b.date,p.date)));give(p,C[0],{})}
+      for(const p of o.P){if(p.acc)continue;for(const i of o.I){if(p.left<=0.004)break;if(soNorm(i.sitem)===soNorm(p.item))give(p,i,{})}}
+      for(const p of o.P)for(const i of o.I){if(p.left<=0.004)break;give(p,i,{cross:!p.acc&&soNorm(i.sitem)!==soNorm(p.item)})}}
+    /* الدفعات من غير اسم مورد: بالمبلغ والتاريخ على فاتورة لسه ما اتدفعتش على نفس البند */
+    const nn=SUP.get('');if(nn){nn.name='';const open=[...SUP.values()].filter(o=>o.k).flatMap(o=>o.I.map(i=>({i,o})));
+      for(const p of nn.P){const C=open.filter(({i})=>i.left>tol&&soNorm(i.sitem)===soNorm(p.item)&&Math.abs(i.left-p.left)<=tol&&Math.abs(rcDays(i.date,p.date))<=win);if(!C.length)continue;C.sort((a,b)=>Math.abs(rcDays(a.i.date,p.date))-Math.abs(rcDays(b.i.date,p.date)));give(p,C[0].i,{noname:1})}}
+    for(const o of SUP.values()){const totI=r2(o.I.reduce((a,i)=>a+i.due,0)),totP=r2(o.P.reduce((a,p)=>a+p.amt,0)),closeSup=o.k&&o.I.length&&Math.abs(totI-totP)<=tol;
+      const certIt=new Set(o.I.filter(i=>i.src==='cert').map(i=>soNorm(i.sitem))),invIt=new Set(o.I.filter(i=>i.src==='inv').map(i=>soNorm(i.sitem)));
+      for(const i of o.I){const cov=r2(i.pcs.reduce((a,q)=>a+q.amt,0)),left=r2(i.due-cov),notes=[];let st='ok';
+        const age=rcDays(i.date,to);
+        if(left>tol&&!closeSup){if(!cov)st=age>RC_DUE?'bad':'due';else st=age>RC_DUE?'chk':'due';notes.push(cov?'المتبقي '+money0(left)+(age>RC_DUE?' منذ '+age+' يومًا':''):(age>RC_DUE?'لم تُدفع منذ '+age+' يومًا':'لم تُدفع بعد'))}
+        else if(Math.abs(left)>0.004)notes.push('فرق تقفيل '+money0(Math.abs(left)));
+        const gap=i.pcs.filter(q=>Math.abs(rcDays(i.date,q.p.date))>win);
+        if(gap.length){if(st==='ok')st='chk';const d=rcDays(i.date,gap[0].p.date);notes.push((d>=0?'الدفعة بعد الفاتورة بـ ':'الدفعة قبل الفاتورة بـ ')+Math.abs(d)+' يومًا')}
+        const cr=i.pcs.filter(q=>q.cross);if(cr.length){if(st==='ok')st='chk';notes.push('دفعة على بند مختلف: '+[...new Set(cr.map(q=>q.p.item))].join('، '))}
+        if(i.pcs.some(q=>q.noname)){if(st==='ok')st='chk';notes.push('دفعة من دون اسم مورد')}
+        if(i.bad){if(st==='ok'||st==='due')st='chk';notes.push('فيها '+(i.bad===1?'صنف':i.bad+' أصناف')+' من دون سعر')}
+        if(i.src==='inv'&&certIt.has(soNorm(i.sitem))||i.src==='cert'&&invIt.has(soNorm(i.sitem))){if(st==='ok')st='chk';notes.push('على المورد فواتير ومستخلص على البند نفسه — تأكد أن الفواتير غير داخلة في المستخلص')}
+        if(i.cr)notes.push('بعد مرتجعات وخصم '+money0(i.cr));if(i.pcs.some(q=>q.man))notes.push('مربوطة يدويًا');
+        const key='i|'+sid+'|'+i.id,fp=rcHash(i.due+'|'+i.pcs.map(q=>q.p.id+':'+q.amt).sort().join(',')+'|'+left);
+        out.push({key,fp,site:sid,k:o.k,sup:o.name,item:i.sitem||'—',kind:'i',st,notes,i,cov,left,pays:i.pcs,date:i.date,dates:[i.date,...i.pcs.map(q=>q.p.date)]})}
+      for(const p of o.P){if(p.left<=0.004)continue;const notes=[];let st='bad';
+        if(p.left<=tol||closeSup){st='ok';notes.push('فرق تقفيل '+money0(p.left))}
+        else if(!o.k)notes.push('مدفوع من دون اسم مورد، ولم تُطابق مع فاتورة');
+        else if(o.I.length)notes.push('مدفوع أكثر من كل فواتيره بـ '+money0(p.left));
+        else notes.push(rcWhy(sid,o));
+        const key='p|'+sid+'|'+p.id,fp=rcHash(p.amt+'|'+p.date+'|'+p.item+'|'+p.left);
+        out.push({key,fp,site:sid,k:o.k,sup:o.name,item:p.acc?PAY_ITEM:(p.item||'—'),kind:'p',st,notes,p,left:p.left,date:p.date,dates:[p.date]})}}}
+  for(const r of out){const rv=rcMark('rev',r.key),rp=rcMark('rep',r.key);r.rv=rv;r.rp=rp&&!(rp.data||{}).done?rp:null;
+    if(rv){if((rv.data||{}).fp===r.fp)r.st0=r.st,r.st='done';else if(r.st!=='due'){r.st=r.st==='bad'?'bad':'chk';r.notes.unshift('تغيّرت بعد المراجعة')}}}
+  return {out,info}}
+function rcWhy(sid,o){const pend=accInvs({ids:new Set([sid])}).filter(x=>x.pend);if(pend.some(x=>accN(x.sup)===o.k||simNames(o.name,[x.sup]).length))return 'له فاتورة بمورد غير مسجّل بعد (بانتظار التسجيل)';
+  const near=simNames(o.name,[...new Set(accInvs({ids:new Set([sid])}).map(x=>x.sup))]);if(near.length)return 'توجد فواتير باسم قريب: '+near.slice(0,2).join('، ');
+  const oth=[...new Set(accInvs({}).filter(x=>x.sk===o.k&&x.site!==sid).map(x=>spSiteName(x.site)))].filter(Boolean);if(oth.length)return 'فواتيره مسجّلة في موقع آخر: '+oth.slice(0,2).join('، ');
+  return 'ليس له أي فاتورة في المخزن'}
+const RC_ST={bad:['فيها فرق','rc-bad'],chk:['تحتاج مراجعة','rc-chk'],due:['مستحق للمورد','rc-due'],ok:['مطابقة','rc-ok'],done:['تمت المراجعة','rc-done']};
+function spMissF(){if(!SO.loaded)return '';const A=rcAll(spMissSites().sites),gs=new Set(),its=new Map(),ss=new Map();
+  for(const r of A.out){if(r.k)ss.set(r.k,r.sup);const g=igOf(r.item,igPfOfSite(r.site))||'';if(g)gs.add(g);if(!SP.mg||g===SP.mg)its.set(soNorm(r.item),r.item)}
   if(SP.mg&&!gs.has(SP.mg))SP.mg='';if(SP.mi&&!its.has(SP.mi))SP.mi='';if(SP.ms&&!ss.has(SP.ms))SP.ms='';
   const sel=(id,l,all,L,cur)=>`<div class="f c2"><label for="${id}">${l}</label><select id="${id}"><option value="">${all}</option>${L.sort((a,b)=>a[1].localeCompare(b[1],'ar')).map(([v,t])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
-  return sel('sp_mg','البند العام','كل البنود العامة',[...gs].map(g=>[g,g]),SP.mg||'')+sel('sp_mi','البند','كل بنود التوريدات',[...its],SP.mi||'')+sel('sp_ms','المورد','كل الموردين',[...ss],SP.ms||'')}
+  return sel('sp_mg','البند العام','كل البنود العامة',[...gs].map(g=>[g,g]),SP.mg||'')+sel('sp_mi','البند','كل البنود',[...its],SP.mi||'')+sel('sp_ms','المورد','كل الموردين',[...ss],SP.ms||'')
+    +`<div class="f c1"><label for="sp_rtol">حد التقفيل (${CUR})</label><input id="sp_rtol" type="number" inputmode="decimal" min="0" step="any" value="${RC_TOL()}"></div>`
+    +`<div class="f c1"><label for="sp_rdays">فرق التاريخ للمراجعة (يوم)</label><input id="sp_rdays" type="number" inputmode="numeric" min="1" step="1" value="${RC_DAYS()}"></div>`
+    +`<div class="f c2"><label for="sp_rv">العرض</label><select id="sp_rv"><option value="">البنود التي لم تكتمل مراجعتها</option><option value="all" ${SP.rv==='all'?'selected':''}>كل البنود</option></select></div>`}
 function spMiss(){
   const {sites,off}=spMissSites(),to=spTo(),from=SP.from||'',multi=sites.length>1;
-  const ttl='مشتريات غير مسجّلة في المخزن'+(SP.mi||SP.mg?' — ':''),sub=spScopeTxt(sites)+' · '+(from?'من '+from+' ':'من البداية ')+'إلى '+to;
+  const ttl='مطابقة الحسابات والمخزن',sub=spScopeTxt(sites)+' · '+(from?'من '+from+' ':'من البداية ')+'إلى '+to;
   if(!SO.loaded){soLoad().then(()=>{if(S.sel==='__stmts')render()}).catch(()=>{});return {title:ttl,sub,body:'<p class="note">جارٍ تحميل فواتير المخزن…</p>'}}
   if(SO.netFail&&SO.noData)return {title:ttl,sub,body:'<p class="msg err">تعذّر تحميل فواتير المخزن، فلا يمكن عمل المقارنة. تأكد من الاتصال بالإنترنت.</p>'};
-  const A=spMissAll(sites),inF=o=>(!SP.ms||o.k===SP.ms)&&(o.adv?!(SP.mg||SP.mi):(!SP.mi||soNorm(o.it)===SP.mi)&&(!SP.mg||igOf(o.it,igPfOfSite(o.site))===SP.mg)),per=e=>(e.date||'')<=to&&(!from||(e.date||'')>=from),sm=(L,f)=>r2(L.reduce((a,x)=>a+f(x),0));
-  const R=A.out.filter(inF).map(o=>{const P=o.P.filter(p=>per(p.e));return {...o,P,paid:sm(P,p=>amt(p.e)),miss:sm(P,p=>p.m)}}).filter(o=>o.P.length);
-  const advOut=SP.mg||SP.mi?sm(A.out.filter(o=>o.adv&&(!SP.ms||o.k===SP.ms)),o=>sm(o.P.filter(p=>per(p.e)),p=>amt(p.e))):0;
-  const no=R.filter(o=>!o.n),part=R.filter(o=>o.n&&o.miss>0).sort((a,b)=>b.miss-a.miss),ok=R.filter(o=>o.n&&!(o.miss>0)).sort((a,b)=>b.paid-a.paid);
-  const N=no.flatMap(o=>{const w=spMissWhy(o,A);return o.P.map(p=>({o,e:p.e,w}))}).sort((a,b)=>(a.e.date||'').localeCompare(b.e.date||''));
-  const T=sm(R,o=>o.paid),TN=sm(no,o=>o.paid),TP=sm(part,o=>o.miss),M=r2(TN+TP),lab=o=>o.adv?PAY_ITEM:o.it,itName=SP.mi?(R.find(o=>soNorm(o.it)===SP.mi)||{}).it||'':SP.mg||'';
-  const sc=multi?'<th>الموقع</th>':'',sd=id=>multi?`<td class="tl">${esc(spSiteName(id))}</td>`:'',c=multi?1:0;
-  const nw=(o,e)=>`<button type="button" class="ghost" data-miss="new" data-st="${esc(o.site)}" data-n="${esc(o.sup)}" data-i="${o.adv?'':esc(o.it)}" data-d="${esc((e&&e.date)||'')}">سجّل الفاتورة</button>`;
-  const ed=e=>{const id=e._alloc||e.id,x=S.exp.find(z=>z.id===id);return x&&canEditRec(x)?`<button type="button" class="linkish" data-edit="expenses:${esc(id)}">تعديل المصروف</button>`:''};
-  let body=`<div class="tiles"><div><span>المشتريات المدفوعة في الفترة</span><b>${money0(T)}</b></div><div><span>لها فواتير في المخزن</span><b class="in">${money0(r2(T-M))}</b></div><div><span>غير مسجّل في المخزن</span><b class="${M>0?'neg':'in'}">${money0(M)}</b></div></div>
-  <h3>1. مشتريات ليس لها فاتورة في المخزن (${N.length})</h3>${N.length?`<div class="tbl-wrap"><table class="miss-1"><thead><tr><th>التاريخ</th>${sc}<th>المورد</th><th>البند</th><th>البيان</th><th>المبلغ</th><th>السبب</th><th class="no-print"></th></tr></thead><tbody>${N.map(({o,e,w})=>`<tr><td class="d">${esc(e.date||'')}</td>${sd(o.site)}<td class="tl">${esc(o.sup)||'—'}</td><td class="tl">${esc(lab(o))}</td><td class="tl">${esc(e.notes||'')}</td><td class="n b">${money0(amt(e))}</td><td class="tl">${esc(w)}</td><td class="no-print">${nw(o,e)} ${ed(e)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${4+c}">الإجمالي</td><td class="n">${money0(TN)}</td><td></td><td class="no-print"></td></tr></tfoot></table></div>`:'<p class="note">لا يوجد.</p>'}
-  <h3>2. موردون مدفوع لهم أكثر من فواتيرهم (${part.length})</h3>${part.length?`<div class="tbl-wrap"><table class="miss-2"><thead><tr>${sc}<th>المورد</th><th>البند</th><th>المدفوع في الفترة</th><th>كل المدفوع له</th><th>كل فواتيره</th><th>الناقص في الفترة</th><th class="no-print"></th></tr></thead><tbody>${part.map(o=>`<tr>${sd(o.site)}<td class="tl">${esc(o.sup)||'—'}</td><td class="tl">${esc(lab(o))}${o.adv?' <small>(الزائد عن كل فواتيره)</small>':''}${o.bad?`<br><small class="neg">له ${o.bad===1?'فاتورة':o.bad+' فواتير'} من دون سعر، وقيمتها غير محسوبة</small>`:''}</td><td class="n">${money0(o.paid)}</td><td class="n">${money0(o.all)}</td><td class="n">${money0(o.adv?o.supInv:o.inv)}</td><td class="n b neg">${money0(o.miss)}</td><td class="no-print"><button type="button" class="ghost" data-miss="sup" data-st="${esc(o.site)}" data-n="${esc(o.sup)}" data-i="${o.adv?'':esc(o.it)}">الدفعات والفواتير</button> ${nw(o)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${5+c}">الإجمالي</td><td class="n">${money0(TP)}</td><td class="no-print"></td></tr></tfoot></table></div><p class="note">الناقص إما فاتورة لم تُسجَّل، أو دفعة مقدمة قبل التوريد.</p>`:'<p class="note">لا يوجد.</p>'}
-  <h3>3. مطابق (${ok.length})${ok.length?` <button type="button" class="linkish no-print" data-miss="ok" style="font-size:13px">${SP.mok?'إخفاء':'عرض'}</button>`:''}</h3>${ok.length&&SP.mok?`<table><thead><tr>${sc}<th>المورد</th><th>البند</th><th>المدفوع في الفترة</th><th>كل فواتيره</th></tr></thead><tbody>${ok.map(o=>`<tr>${sd(o.site)}<td class="tl">${esc(o.sup)||'—'}</td><td class="tl">${esc(lab(o))}</td><td class="n">${money0(o.paid)}</td><td class="n">${money0(o.inv)}</td></tr>`).join('')}</tbody></table>`:''}
-  ${advOut>0.5?`<p class="warn-box">«${PAY_ITEM}» زائدة عن كل فواتير أصحابها بقيمة <b>${money0(advOut)}</b> لا تظهر هنا لأنها غير تابعة لبند معيّن. اختر «كل البنود العامة» لعرضها.</p>`:''}
-  ${A.hold?`<p class="warn-box">${ttMv(A.hold)} توريد «تحت المراجعة» بقيمة <b>${money0(A.holdV)}</b> غير داخلة في المقارنة حتى تُكملها.</p>`:''}
+  if(!RC.loaded&&!RC.missing){setTimeout(()=>rcLoad(),0)}
+  const tech=spTech(),A=rcAll(sites),inP=r=>r.dates.some(d=>(d||'')<=to&&(!from||(d||'')>=from));
+  const R=A.out.filter(r=>inP(r)&&(!SP.ms||r.k===SP.ms)&&(!SP.mi||soNorm(r.item)===SP.mi)&&(!SP.mg||igOf(r.item,igPfOfSite(r.site))===SP.mg));
+  const C=new Map();for(const r of R){const ck=soNorm(r.item);let c=C.get(ck);if(!c)C.set(ck,c={ck,item:r.item,g:igOf(r.item,igPfOfSite(r.site))||'',rows:[],acc:0,inv:0,n:{bad:0,chk:0,due:0,ok:0,done:0},last:null});c.rows.push(r);c.n[r.st]++;
+    if(r.kind==='i'){c.inv=r2(c.inv+r.i.due);c.acc=r2(c.acc+r.cov)}else c.acc=r2(c.acc+r.left);if(r.rv&&(!c.last||(r.rv.data||{}).at>(c.last.data||{}).at))c.last=r.rv}
+  const cards=[...C.values()].map(c=>({...c,open:c.n.bad+c.n.chk,tot:c.rows.length-c.n.due})).sort((a,b)=>(b.open>0)-(a.open>0)||b.n.bad-a.n.bad||b.open-a.open||a.item.localeCompare(b.item,'ar'));
+  const shown=SP.rv==='all'?cards:cards.filter(c=>c.open>0);
+  const nI=cards.length,nDone=cards.filter(c=>!c.open).length,T=R.filter(r=>r.st!=='due'),nRev=T.filter(r=>r.st==='done').length,bad=R.filter(r=>r.st==='bad'),chk=R.filter(r=>r.st==='chk');
+  const badV=r2(bad.reduce((a,r)=>a+(r.kind==='p'?r.left:Math.max(0,r.left)),0)),chkV=r2(chk.reduce((a,r)=>a+(r.kind==='p'?r.left:r.i.due),0));
+  const can=APP&&!RC.missing&&RC.loaded,boss=rcBoss(),me=rcMe();
+  const ds=d=>d?esc(d.slice(5).split('-').reverse().join('-')):'';
+  const payTxt=r=>r.kind==='p'?`${ds(r.p.date)} · ${money0(r.left)}${r.left<r.p.amt-0.004?` <small>(من ${money0(r.p.amt)})</small>`:''}`:(r.pays.length?r.pays.slice(0,3).map(q=>`${ds(q.p.date)} · ${money0(q.amt)}${q.p.acc?' <small>(تحت الحساب)</small>':''}`).join('<br>')+(r.pays.length>3?`<br><small>+ ${r.pays.length-3} دفعات</small>`:''):'<b>لم تُدفع</b>');
+  const invTxt=r=>r.kind==='p'?'<b>ليس لها فاتورة</b>':`${ds(r.i.date)}${r.i.no?' · '+esc(r.i.src==='cert'?r.i.no:'رقم '+r.i.no):''} · ${money0(r.i.due)}`;
+  const dif=r=>{const v=r.kind==='p'?r.left:r2(r.cov-r.i.due);return Math.abs(v)<=0.004?'<span class="in">✔</span>':`<b class="${v>0?'warn-t':'neg'}">${v>0?'+':'−'}${money0(Math.abs(v))}</b>`};
+  const acts=r=>{if(!can)return '';const b=[];const k=esc(r.key),fp=esc(r.fp),st=esc(r.site);
+    if(r.st==='done'){if(boss||(r.rv.data||{}).uid===me)b.push(`<button type="button" class="ghost sm" data-rc="unrev" data-k="${k}">تراجع</button>`)}
+    else if(r.st!=='due'||r.kind==='i')b.push(`<button type="button" class="${r.st==='ok'||r.st==='due'?'ghost':'primary'} sm" data-rc="rev" data-k="${k}" data-fp="${fp}" data-st="${st}">✔ تمت المراجعة</button>`);
+    if(r.kind==='p'&&r.st==='bad'){if(!tech){b.push(`<button type="button" class="ghost sm" data-miss="new" data-st="${st}" data-n="${esc(r.sup)}" data-i="${r.p.acc?'':esc(r.p.item)}" data-d="${esc(r.p.date)}">سجّل الفاتورة</button>`);const id=r.p.e._alloc||r.p.e.id,x=(S.exp||[]).find(z=>z.id===id);if(x&&canEditRec(x))b.push(`<button type="button" class="linkish" data-edit="expenses:${esc(id)}">تعديل المصروف</button>`)}
+      if(boss||!tech)b.push(`<button type="button" class="ghost sm" data-rc="lk" data-k="${k}">اربط يدويًا</button>`)}
+    if(r.kind==='i'&&r.pays.some(q=>q.man)&&(boss||!tech))b.push(`<button type="button" class="ghost sm" data-rc="unlk" data-k="${k}">فك الربط</button>`);
+    if(tech&&(r.st==='bad'||r.st==='chk')&&!r.rp)b.push(`<button type="button" class="ghost sm" data-rc="rep" data-k="${k}" data-st="${st}">بلّغ المحاسب</button>`);
+    if(r.rp&&boss)b.push(`<button type="button" class="ghost sm" data-rc="repok" data-k="${k}">تم حل البلاغ</button>`);
+    return b.join(' ')};
+  const lkBox=r=>{if(!RC.lk||RC.lk!==r.key)return '';const L=A.out.filter(z=>z.kind==='i'&&z.site===r.site&&z.left>0.004).sort((a,b)=>(a.k===r.k?0:1)-(b.k===r.k?0:1)||Math.abs(a.left-r.left)-Math.abs(b.left-r.left)).slice(0,40);
+    return `<tr class="rc-lk no-print"><td colspan="6"><div class="row" style="gap:8px;flex-wrap:wrap"><select id="rc_lk">${L.map(z=>`<option value="${esc(z.i.id)}">${esc(z.sup||'—')} · ${esc(z.item)} · ${ds(z.i.date)}${z.i.no?' · '+esc(z.i.no):''} · المتبقي ${money0(z.left)}</option>`).join('')}</select>${L.length?`<button type="button" class="primary sm" data-rc="lkgo" data-k="${esc(r.key)}">اربط</button>`:'<span class="note">لا توجد فواتير غير مدفوعة في هذا الموقع.</span>'}<button type="button" class="ghost sm" data-rc="lkx">إلغاء</button></div></td></tr>`};
+  const row=r=>`<tr class="rc-r ${RC_ST[r.st][1]}"><td class="tl">${esc(r.sup)||'<i>من دون اسم</i>'}${multi?`<br><small>${esc(spSiteName(r.site))}</small>`:''}</td><td class="tl">${payTxt(r)}</td><td class="tl">${invTxt(r)}</td><td class="n">${dif(r)}</td><td class="tl rc-why">${r.notes.map(esc).join(' · ')}${r.st==='done'?`<br><small>✔ ${esc((r.rv.data||{}).by||'')} — ${esc(String((r.rv.data||{}).day||''))}${(r.rv.data||{}).note?': «'+esc(r.rv.data.note)+'»':''}</small>`:''}${r.rp?`<br><small class="neg">🚩 بلاغ من ${esc((r.rp.data||{}).by||'')}${(r.rp.data||{}).note?': «'+esc(r.rp.data.note)+'»':''}</small>`:''}</td><td class="no-print rc-a">${acts(r)}</td></tr>${lkBox(r)}`;
+  const bucket=(c,s)=>{const L=c.rows.filter(r=>r.st===s);if(!L.length)return '';const id=c.ck+'|'+s,open=RC.ob.has(id)?RC.ob.get(id):(s==='bad'||s==='chk');
+    const v=r2(L.reduce((a,r)=>a+(r.kind==='p'?r.left:r.i.due),0));
+    return `<div class="rc-bk ${RC_ST[s][1]}"><div class="rc-bh"><button type="button" class="linkish" data-rc="tog" data-id="${esc(id)}" data-o="${open?1:0}">${open?'▾':'▸'} <b>${RC_ST[s][0]}</b> (${L.length})</button><span class="rc-bv">${money0(v)}</span>${s==='ok'&&can?`<button type="button" class="ghost sm no-print" data-rc="revall" data-ck="${esc(c.ck)}" style="margin-inline-start:auto">✔ راجعتها كلها</button>`:''}</div>
+      ${open?`<div class="tbl-wrap"><table class="rc-t"><thead><tr><th>المورد</th><th>الدفعة (الحسابات)</th><th>الفاتورة (المخزن)</th><th>الفرق</th><th>ملاحظة</th><th class="no-print"></th></tr></thead><tbody>${L.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(row).join('')}</tbody></table></div>`:''}</div>`};
+  const card=c=>{const pct=c.tot?Math.round(100*c.n.done/c.tot):100,full=!c.open;
+    return `<div class="rc-card${full?' rc-full':''}"><div class="rc-ch"><div><h4 class="rc-h">${esc(c.item)}${full?` <span class="pill pill-ok">✔ اكتملت المراجعة</span>`:''}</h4><span class="note">${c.g?esc(c.g)+' · ':''}الحسابات ${money0(c.acc)} · المخزن ${money0(c.inv)} · الفرق ${money0(r2(c.acc-c.inv))}${full&&c.last?' · آخر مراجعة: '+esc((c.last.data||{}).by||'')+' '+esc(String((c.last.data||{}).day||'')):''}</span></div>
+      <div class="rc-pg"><div>تمت مراجعة ${c.n.done} من ${c.tot}</div><div class="rc-bar"><i style="width:${pct}%"></i></div></div></div>
+      ${['bad','chk','due','ok','done'].map(s=>bucket(c,s)).join('')}</div>`};
+  let body=`${RC.missing?'<p class="warn-box">تسجيل «تمت المراجعة» والربط اليدوي والبلاغات يحتاج تحديث قاعدة البيانات «ADC-مطابقة-الحسابات-والمخزن.sql». المقارنة نفسها تعمل.</p>':RC.err?`<p class="msg err">تعذّر تحميل المراجعات: ${esc(RC.err)}</p>`:''}
+  <div class="tiles"><div><span>البنود</span><b>${nDone} من ${nI}</b><small>اكتملت مراجعتها</small></div><div><span>الحركات</span><b>${nRev} من ${T.length}</b><small>تمت مراجعتها</small></div><div><span>فيها فرق</span><b class="${bad.length?'neg':'in'}">${bad.length}</b><small>${money0(badV)}</small></div><div><span>تحتاج مراجعة</span><b class="${chk.length?'warn-t':'in'}">${chk.length}</b><small>${money0(chkV)}</small></div></div>
+  ${shown.length?shown.map(card).join(''):`<p class="msg ok">${cards.length?'كل البنود اكتملت مراجعتها. اختر «كل البنود» من «العرض» لرؤيتها.':'لا توجد مشتريات ولا فواتير في هذه الفترة.'}</p>`}
+  ${A.info.hold?`<p class="warn-box">${ttMv(A.info.hold)} توريد «تحت المراجعة» بقيمة <b>${money0(A.info.holdV)}</b> غير داخلة في المقارنة حتى تُكملها.</p>`:''}
+  ${A.info.pend?`<p class="note">${A.info.pend} فاتورة بمورد غير مسجّل بعد (بانتظار التسجيل) غير داخلة في المقارنة.</p>`:''}
   ${off.length?`<p class="note">المخزن غير مفعّل في: ${off.map(s=>esc(s.name)).join('، ')}، فلم تدخل المقارنة.</p>`:''}
-  <p class="note">المقارنة لكل مورد على كل بند، لأن الفاتورة قد تُدفع على أكثر من دفعة. فواتير المخزن تُحسب من كل التواريخ وتغطي الدفعات الأقدم أولًا، فلا تظهر الدفعة ناقصة لمجرد أن تاريخ فاتورتها خارج الفترة.</p>`;
-  const S2=multi?['الموقع']:[],sx=id=>multi?[spSiteName(id)]:[],xl=[[ttl+itName+' · '+sub],[],['مشتريات ليس لها فاتورة في المخزن'],['التاريخ',...S2,'المورد','البند','البيان','المبلغ','السبب']],tot=[0,2,3];
-  for(const {o,e,w} of N)xl.push([e.date||'',...sx(o.site),o.sup||'',lab(o),e.notes||'',amt(e),w]);xl.push(['الإجمالي',...S2.map(()=>''),'','','',TN]);tot.push(xl.length-1);
-  xl.push([],['موردون مدفوع لهم أكثر من فواتيرهم']);tot.push(xl.length-1);xl.push([...S2,'المورد','البند','المدفوع في الفترة','كل المدفوع له','كل فواتيره','الناقص في الفترة']);tot.push(xl.length-1);
-  for(const o of part)xl.push([...sx(o.site),o.sup||'',lab(o),o.paid,o.all,o.adv?o.supInv:o.inv,o.miss]);xl.push([...S2.map(()=>''),'الإجمالي','','','','',TP]);tot.push(xl.length-1);
-  SP.xl={rows:xl,tot,title:ttl.replace(' — ','')+(itName?' - '+itName:''),sheet:'بلا فواتير',widths:[14,22,24,26,18,18,30]};
-  return {title:ttl+itName,sub,body}}
+  <p class="note">المقارنة على حساب كل مورد في الموقع: فواتير المخزن (بعد المرتجعات) ومستخلصاته المعتمدة على بنود التوريدات، قصاد دفعاته على بنود التوريدات و«${PAY_ITEM}»، من كل التواريخ حتى «حتى تاريخ». الدفعات تغطي الفاتورة بالمبلغ نفسه على البند نفسه أولًا، ثم الأقدم فالأحدث. الفترة تحدد ما يظهر فقط. «مستحق للمورد» = فواتير لم تُدفع بعد ولا تُعد فرقًا ما لم يمر عليها ${RC_DUE} يومًا.${spScopeNote(sites)}</p>`;
+  const S2=multi?['الموقع']:[],xl=[[ttl+' · '+sub],[],['البند','البند العام',...S2,'المورد','الحالة','تاريخ الدفعة','الدفعة','تاريخ الفاتورة','الفاتورة / المستخلص','قيمة الفاتورة','الفرق','ملاحظة']],tot=[0,2];
+  for(const c of cards)for(const r of c.rows)xl.push([c.item,c.g,...(multi?[spSiteName(r.site)]:[]),r.sup||'',RC_ST[r.st][0],r.kind==='p'?r.p.date:r.pays.map(q=>q.p.date).join('، '),r.kind==='p'?r.left:r.cov,r.kind==='i'?r.i.date:'',r.kind==='i'?r.i.no:'',r.kind==='i'?r.i.due:'',r.kind==='p'?r.left:r2(r.cov-r.i.due),r.notes.join(' · ')]);
+  SP.xl={rows:xl,tot,title:ttl,sheet:'المطابقة',widths:[22,18,...(multi?[18]:[]),22,14,14,14,12,16,14,12,40]};
+  return {title:ttl,sub,body}}
+document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.id)return;if(t.id==='sp_rtol'){SP.rtol=t.value;render()}else if(t.id==='sp_rdays'){SP.rdays=t.value;render()}else if(t.id==='sp_rv'){SP.rv=t.value;render()}});
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-rc]');if(!b)return;const a=b.dataset.rc,k=b.dataset.k;
+  const find=()=>rcAll(spMissSites().sites).out.find(r=>r.key===k);
+  const base=(kind,r,extra)=>({id:kind+'_'+rcHash(r.key)+(kind==='rev'?'':''),site_id:r.site,kind,data:{key:r.key,by:myBy(),uid:rcMe(),at:Date.now(),day:today(),...extra}});
+  if(a==='tog'){RC.ob.set(b.dataset.id,b.dataset.o!=='1');S.justSaved=true;render();return}
+  if(a==='rev'){const r=find();if(!r)return;const note=r.st==='ok'?'':(prompt('ملاحظة على المراجعة (اختياري):','')||'');if(note===null)return;if(await rcnPut([base('rev',r,{fp:r.fp,note:note.trim()})]))render();return}
+  if(a==='revall'){const L=rcAll(spMissSites().sites).out.filter(r=>soNorm(r.item)===b.dataset.ck&&r.st==='ok');if(!L.length)return;if(!confirm('تسجيل '+L.length+' حركة مطابقة على أنها «تمت المراجعة»؟'))return;if(await rcnPut(L.map(r=>base('rev',r,{fp:r.fp,note:''}))))render();return}
+  if(a==='unrev'){const m=rcMark('rev',k);if(m&&confirm('إلغاء «تمت المراجعة» لهذه الحركة؟')&&await rcDel([m.id]))render();return}
+  if(a==='rep'){const r=find();if(!r)return;const note=prompt('اكتب ملاحظتك للمحاسب (مثلًا: الفاتورة الورقية رقم كذا لم تُسجّل):','');if(note===null)return;if(await rcnPut([base('rep',r,{note:note.trim(),sup:r.sup,item:r.item,amt:r.kind==='p'?r.left:r.i.due})])){flash('تم إرسال البلاغ.');render()}return}
+  if(a==='repok'){const m=rcMark('rep',k);if(m&&await rcnPut([{...m,data:{...m.data,done:true,doneBy:myBy(),doneAt:Date.now()}}]))render();return}
+  if(a==='lk'){RC.lk=k;S.justSaved=true;render();return}
+  if(a==='lkx'){RC.lk=null;render();return}
+  if(a==='lkgo'){const r=find(),s=document.getElementById('rc_lk');if(!r||!s||!s.value)return;const inv=s.value;
+    if(await rcnPut([{id:'link_'+rcHash(r.p.id+'|'+inv),site_id:r.site,kind:'link',data:{key:'l|'+r.p.id+'|'+inv,pay:r.p.id,inv,by:myBy(),uid:rcMe(),at:Date.now(),day:today()}}])){RC.lk=null;render()}return}
+  if(a==='unlk'){const r=find();if(!r)return;const ids=RC.rows.filter(x=>x.kind==='link'&&(x.data||{}).inv===r.i.id&&r.pays.some(q=>q.p.id===(x.data||{}).pay)).map(x=>x.id);if(ids.length&&confirm('فك الربط اليدوي لهذه الفاتورة؟')&&await rcDel(ids))render();return}
+});
+/* بلاغات المكتب الفني في «بانتظارك» */
+function rcWait(siteId){if(!rcBoss())return null;if(!RC.loaded&&!RC.busy&&!RC.missing&&!RC.tried&&SB){RC.tried=true;setTimeout(()=>rcLoad(),0)}if(!RC.loaded||RC.missing)return null;const L=RC.rows.filter(x=>x.kind==='rep'&&x.site_id===siteId&&!(x.data||{}).done);if(!L.length)return null;
+  return {t:'بلاغات من المكتب الفني في «مطابقة الحسابات والمخزن»: '+L.length,g:'rcn',n:L.length,amt:r2(L.reduce((a,x)=>a+(+(x.data||{}).amt||0),0)),at:Math.max(...L.map(x=>(x.data||{}).at||0)),btn:`<button type="button" class="primary" data-miss="open" data-st="${esc(siteId)}">افتح التقرير</button>`}}
+
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-miss]');if(!b)return;const a=b.dataset.miss;
   if(a==='ok'){SP.mok=!SP.mok;S.justSaved=true;render();return}
+  if(a==='open'){S.sel='__stmts';SP.type='miss';SP.site=b.dataset.st||'';SP.rv='';S.justSaved=true;render();window.scrollTo({top:0});return}
   if(a==='sup'){SP.type='sup';SP.name=b.dataset.n;SP.site=b.dataset.st;SP.item=b.dataset.i||'';SP.shape='full';SP.from='';render();window.scrollTo({top:0});return}
   if(a==='new'){S.sel='__store';SO.want=SO.site=b.dataset.st;SO.tab='moves';SO.imp=null;SO.pick=null;SO.msg=null;SO.form={kind:'in',date:b.dataset.d||today(),supplier:b.dataset.n||'',sitem:b.dataset.i||'',rows:[{txt:'',qty:''}]};S.justSaved=true;render();const x=$('#soFormCard');if(x)x.scrollIntoView({block:'start'})}});
 
@@ -6066,14 +6201,14 @@ function spSiteFull(){
   <h3>دفعات المالك (${Dp.length})</h3><table><thead><tr><th>التاريخ</th>${multi?'<th>الموقع</th>':''}<th>البيان</th><th>طريقة الدفع</th><th>المبلغ</th></tr></thead><tbody>${Dp.map(d=>`<tr><td class="d">${esc(d.date||'')}</td>${multi?`<td class="tl">${esc(spSiteName(d.siteId))}</td>`:''}<td class="tl">${esc(d.notes||'')}</td><td>${esc(spMethTxt(d))}</td><td class="n in">${money0(amt(d))}</td></tr>`).join('')||`<tr><td colspan="${multi?5:4}">—</td></tr>`}</tbody>${Dp.length?`<tfoot><tr><td colspan="${multi?4:3}">الإجمالي</td><td class="n">${money0(spSum(Dp))}</td></tr></tfoot>`:''}</table>`;
 }
 /* المواضيع في صفحة «التقارير» */
-const SP_SUBJ=[['site','موقع','حساب الموقع كله'],['con','مقاول','مستخلصات ودفعات'],['sup','مورد','فواتير ودفعات'],['grp','بند عام','البنود التابعة له'],['item','بند','بند واحد'],['bq','بند مقايسة','مصروفات بنود المقايسة'],['mat','خامة','كميات وموردين'],['pay','دفعات','مقاول أو مورد أو المالك'],['co','مصاريف الشركة','على حساب الشركة'],['store','المخزن','أرصدة وحركات'],['journal','اليومية','حركة يوم أو فترة'],['all','ملخص المواقع','كل المواقع'],['chk','فحص البيانات','ملاحظات تحتاج مراجعة'],['rec','المطابقة','كل مصروف في كشف'],['miss','مشتريات بلا فواتير','مدفوعة وليست في المخزن']];
+const SP_SUBJ=[['site','موقع','حساب الموقع كله'],['con','مقاول','مستخلصات ودفعات'],['sup','مورد','فواتير ودفعات'],['grp','بند عام','البنود التابعة له'],['item','بند','بند واحد'],['bq','بند مقايسة','مصروفات بنود المقايسة'],['mat','خامة','كميات وموردين'],['pay','دفعات','مقاول أو مورد أو المالك'],['co','مصاريف الشركة','على حساب الشركة'],['store','المخزن','أرصدة وحركات'],['journal','اليومية','حركة يوم أو فترة'],['all','ملخص المواقع','كل المواقع'],['chk','فحص البيانات','ملاحظات تحتاج مراجعة'],['rec','المطابقة','كل مصروف في كشف'],['miss','مطابقة الحسابات والمخزن','الدفعات مقابل فواتير المخزن']];
 /* مواقع المخزن المفعّلة اللي ليه صلاحية عليها */
 const spStoreSites=()=>typeof soMySites==='function'&&typeof SO!=='undefined'&&SO.d?soMySites().filter(s=>s.enabled):[];
 /* المواضيع المسموح بيها لكل دور (قرار 30 أكتوبر): المكتب الفني مقاول/مورد/دفعات (+ المخزن لو له صلاحية)، أمين المخزن ومهندس الموقع المخزن والخامة، المحاسب وصاحب الموقع والمدير الكل */
 function spSubjects(){
   const st=spStoreSites().length>0,eng=APP&&typeof appIsEngineer==='function'&&appIsEngineer();
   if(!eng)return SP_SUBJ.map(x=>x[0]).filter(v=>((v!=='store'&&v!=='miss')||st)&&((v!=='chk'&&v!=='rec')||chkCan()));
-  const out=[];if(spTech())out.push('con','sup','grp','item','pay');if(st)out.push('store','mat');return out;
+  const out=[];if(spTech())out.push('con','sup','grp','item','pay');if(spTech()&&st)out.push('miss');if(st)out.push('store','mat');return out;
 }
 const SP_MAIN=['site','con','sup','pay'];
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-spmore]');if(!b)return;SP.more=b.dataset.spmore==='1';render()});
@@ -9910,6 +10045,7 @@ h3+table,h3+div{break-before:avoid;page-break-before:avoid}
 .keep{break-inside:avoid;page-break-inside:avoid}
 .neg{color:#b3261e}.in{color:#185c2e}tr.pay td{background:#f3f8f3}tr.warn-row td{background:#fff6e0}tr.tot td{background:#eee;font-weight:bold}.warn-box{border:1px solid #e0b252;background:#fff6e0;padding:6px 9px;border-radius:4px;font-size:10.5px;margin:6px 0}p.note{font-size:10px;color:#555;margin:6px 0}
 .sign{break-before:avoid;page-break-before:avoid}
+.rc-card{border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:0 0 12px;break-inside:auto}.rc-ch{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rc-h{margin:0 0 2px;font-size:16px}.rc-pg{min-width:180px;font-size:12px}.rc-bar{height:8px;border-radius:6px;background:var(--sunk,#eee);overflow:hidden;margin-top:4px}.rc-bar i{display:block;height:100%;background:#d9822b}.rc-full .rc-bar i{background:#2e7d4f}.rc-bk{border-radius:8px;margin-top:6px;border-inline-start:4px solid #999;background:rgba(127,127,127,.06)}.rc-bh{display:flex;align-items:center;gap:12px;padding:6px 10px;font-size:14px}.rc-bv{font-size:12px;opacity:.8}.rc-bk.rc-bad{border-color:#c0392b;background:rgba(192,57,43,.08)}.rc-bk.rc-chk{border-color:#d9822b;background:rgba(217,130,43,.09)}.rc-bk.rc-due{border-color:#8a9499}.rc-bk.rc-ok{border-color:#2e7d4f;background:rgba(46,125,79,.06)}.rc-bk.rc-done{border-color:#1D5C86;background:rgba(29,92,134,.08)}.rc-t td,.rc-t th{font-size:13px}.rc-why{font-size:12.5px;max-width:340px}.rc-a{white-space:nowrap}button.sm{padding:3px 9px;font-size:12.5px}.warn-t{color:#c27a1a}.tiles small{font-size:11px;opacity:.8}@media (max-width:700px){.rc-a{white-space:normal}.rc-pg{min-width:0;width:100%}}
 @media screen{body{padding:16px;max-width:${land?'1100px':'800px'};margin:auto}.bar{position:sticky;top:0;background:#fffbe6;border:1px solid #e5d48a;padding:8px 10px;margin-bottom:12px;border-radius:6px;font-size:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}.bar button{font:inherit;padding:6px 14px;cursor:pointer}}
 @media print{.bar{display:none}}
 /* no page margin = the browser has no room to add its own date, title and link lines; the spacer rows below give every page its margin */
@@ -10841,7 +10977,7 @@ function ocRecon(site,P,T,c,K,R){const to=c.data.date||cairoToday(),pf=igPfOfSit
   /* الفعلي = المدفوع + المديونيات (المستحق − المدفوع لكل مقاول أو مورد على البند العام) − الفواتير المستبعدة.
      مستحق المقاول = آخر مستخلص معتمد بعد الخصومات (ومنه التأمين المحجوز)، ومستحق المورد = فواتير المخزن بعد المرتجعات. */
   const ex=ocExSet(site.id),SUP=new Map(),supK=new Set(),D=(o,k,n)=>{let z=o.sup.get(k);if(!z)o.sup.set(k,z={n,due:0,paid:0});return z};
-  const crtI=new Set([...last.values()].map(r=>regNormK(ctItem(r))));
+  const crtI=new Set([...last.values()].map(r=>regNormK(ctItem(r)))),crtCI=new Set([...last.values()].map(r=>accN(r.contractor)+'|'+regNormK(ctItem(r))));
   for(const o of out.values()){o.paid=0;o.exc=0;o.day=0;o.sup=new Map()}
   if(typeof SO!=='undefined'&&SO.d)for(const E of accSupAll({ids:new Set([site.id]),to}))for(const b of E.bySitem.values()){supK.add(E.k+'|'+soNorm(b.name));if(ex.has(regNormK(b.name)))continue;const s=secOfG(igOf(b.name,pf)),o=s&&out.get(s.id);if(o){const z=D(o,E.k,E.name);z.due=r2(z.due+b.inv-b.cr)}}
   for(const r of last.values()){const it=ctItem(r);if(!it){noItem.push(r);continue}const s=secOfG(igOf(it,pf));if(!s){noSec.push(r);continue}let kc=null;try{kc=ctCalc(r)}catch(e){}const z=add(s.id,r.contractor,'cert',kc?r2(kc.works-kc.dedCum):0);if(z){z.ret=r2((z.ret||0)+(kc?kc.ret:0));z.certs.push(it+' رقم '+r.no)}}
@@ -10851,7 +10987,7 @@ function ocRecon(site,P,T,c,K,R){const to=c.data.date||cairoToday(),pf=igPfOfSit
     const s=secOfG(igOf(e.item,pf)),o=s&&out.get(s.id),t=itType(e.item);if(!o||!t||outK.has('e:'+(e._alloc||e.id)))continue;o.paid=r2(o.paid+amt(e));
     /* يوميات العمالة: تكلفة مصنعيات بلا مستخلص مقاول */
     if(t==='lab'&&itDay(e.item)&&!crtI.has(regNormK(e.item))){o.day=r2(o.day+amt(e));continue}if(!e.contractor)continue;
-    const k=accN(e.contractor);if(supK.has(k+'|'+soNorm(e.item))){D(o,k,e.contractor).paid=r2(D(o,k,e.contractor).paid+amt(e));continue}if(t==='lab')add(s.id,e.contractor,'paid',amt(e))}
+    const k=accN(e.contractor);if(supK.has(k+'|'+soNorm(e.item))){D(o,k,e.contractor).paid=r2(D(o,k,e.contractor).paid+amt(e));continue}if(t==='lab'||crtCI.has(k+'|'+regNormK(e.item)))add(s.id,e.contractor,'paid',amt(e))}
   for(const m of M)if(m.st==='out'&&m.kind!=='exp'&&!m.bad){const o=out.get(m.s);if(o)o.exc=r2(o.exc+m.val)}
   for(const o of out.values()){for(const z of o.cons){z.use=Math.max(z.cert,z.paid);z.owe=r2(Math.max(0,z.cert-z.paid));z.adv=r2(Math.max(0,z.paid-z.cert));z.retO=Math.min(z.ret||0,z.owe)}
     o.cons.sort((a,b)=>b.use-a.use);o.labCon=r2(o.cons.reduce((a,z)=>a+z.use,0)+o.day);o.supL=[...o.sup.values()].map(z=>({...z,owe:r2(Math.max(0,z.due-z.paid))}));
