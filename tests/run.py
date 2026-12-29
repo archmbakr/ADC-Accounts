@@ -2067,10 +2067,143 @@ def t_imp_heads(b, port):
     finally:
         a.close()
 
+def k1_seed():
+    seed = base_seed(n_certs=0)
+    seed['docs'].append(doc('expenses/x1', {'siteId': 's1', 'amount': 7777, 'date': d(4), 'item': 'أعمال النجارة', 'contractor': 'مقاول أحمد', 'method': 'cash', 'notes': 'دفعة على بند تاني', 'created': 7001}))
+    seed['docs'].append(doc('expenses/x2', {'siteId': 's1', 'amount': 3333, 'date': d(4), 'item': 'أعمال السباكة', 'contractor': 'مقاول احمد السيد', 'method': 'cash', 'notes': 'اسم قريب', 'created': 7002}))
+    seed['cert_boq'] = [{'id': 'bq1', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'item': 'أعمال السباكة', 'data': {'lines': [
+        {'id': 'g1', 'kind': 'sec', 'desc': 'أعمال التغذية'}, {'id': 'l1', 'kind': 'line', 'desc': 'مواسير', 'unit': 'م.ط', 'qty': 100, 'rate': 200},
+        {'id': 'l2', 'kind': 'line', 'desc': 'محابس', 'unit': 'عدد', 'qty': 10, 'rate': 500}]}}]
+    seed['certs'] = [
+        {'id': 'ca1', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 1, 'status': 'approved', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'date': d(30), 'item': 'أعمال السباكة', 'ret_pct': 5, 'lines': {'l1': {'tot': 10}}, 'prev_paid': 0}},
+        {'id': 'ca2', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 2, 'status': 'submitted', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'date': d(2), 'item': 'أعمال السباكة', 'ret_pct': 5, 'lines': {'l1': {'tot': 30}, 'l2': {'tot': 2}}}},
+        {'id': 'cn1', 'site_id': 's1', 'contractor': 'مقاول أحمد', 'no': 1, 'status': 'submitted', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'date': d(2), 'item': '', 'lines': {}, 'cum': 5000}}]
+    return seed
+
+def t_k1(b, port):
+    """k1: أعمدة «السابق صرفه» و«المستحق»، دفعات على بند/اسم تاني، البند إجباري للاعتماد، «ثبّت البنود»، قفل الفئة للمهندس، زرارين بند تعاقد/مستجد بالترقيم، وفتح مستخلص المالك لو اللي بعده مسودة + «حدّث السابق»."""
+    a = App(b, port, k1_seed(), OWNER)
+    try:
+        a.p.on('dialog', lambda dg: dg.accept())
+        a.go('__certs'); a.p.wait_for_timeout(400)
+        t = a.text()
+        for h in ('التأمين والخصومات', 'الصافي بعد الخصومات', 'السابق صرفه', 'المستحق'):
+            expect(h in t, f'عمود «{h}» مش ظاهر في قائمة المستخلصات')
+        k = a.ev("(()=>{const c=CT.rows.find(x=>x.id==='ca2'),k=ctCalc(c);return {after:k.after,prev:k.prevPaid,net:k.net,rd:r2(k.ret+k.dedCum)}})()")
+        row = a.ev("document.getElementById('ctr_ca2').innerText")
+        expect(a.ev(f"fmt({k['after']})") in row and a.ev(f"fmt({k['prev']})") in row and a.ev(f"fmt({k['rd']})") in row, f'أرقام الأعمدة الجديدة غلط في الصف: {row}')
+        # (53)
+        o = a.ev("ctOther(CT.rows.find(x=>x.id==='ca2'))")
+        expect(o and abs(o['tot'] - 11110) < .01, f'تنبيه الدفعات على بند/اسم تاني غلط: {o}')
+        expect('على بند أو اسم آخر' in row, 'التنبيه مش ظاهر في صف المستخلص')
+        a.p.click('#ctr_ca2 [data-ct="edit"]'); a.p.wait_for_timeout(400)
+        expect(a.ev("!!document.querySelector('#ctOth .ct-oth')") and 'أعمال النجارة' in a.ev("document.getElementById('ctOth').innerText"), 'تنبيه الدفعات مش ظاهر جوه فورم المستخلص')
+        a.ev("CT.form=null;render()"); a.p.wait_for_timeout(200)
+        # (54)
+        a.p.click('#ctr_cn1 [data-ct="approve"]'); a.p.wait_for_timeout(400)
+        expect(a.ev("window.__DB.certs.find(x=>x.id==='cn1').status") == 'submitted', 'مستخلص من غير بند اتعتمد')
+        expect('دون «البند»' in a.text(), 'رسالة «البند» الإجباري مش ظاهرة')
+        # (50) ثبّت البنود
+        expect('دون نسخة من بنود التعاقد' in a.text(), 'كارت المعتمد من غير نسخة بنود مش ظاهر')
+        a.p.click('#ctr_ca1 [data-ct="snap"]'); a.p.wait_for_timeout(500)
+        bq = a.ev("(window.__DB.certs.find(x=>x.id==='ca1').data||{}).boq")
+        expect(isinstance(bq, list) and len(bq) == 3, f'«ثبّت البنود» ما حفظش النسخة: {bq}')
+        w1 = a.ev("ctCalc(CT.rows.find(x=>x.id==='ca1')).works")
+        # (51) زرارين في المحرر + تثبيت الأرقام
+        a.ev("CT.boqSel={site:'s1',con:'مقاول أحمد',item:'أعمال السباكة'};CT.boqEdit=null;CT.openBoq=true;render()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-ct="bqline"]'); a.p.wait_for_timeout(200)
+        a.p.click('[data-ct="bqxtra"]'); a.p.wait_for_timeout(200)
+        a.p.click('[data-ct="bqxtra"]'); a.p.wait_for_timeout(200)
+        L = a.ev("CT.boqEdit.lines.map(l=>({k:l.kind,c:l.code||'',x:!!l.extra,d:l.desc||''}))")
+        codes = [x['c'] for x in L]
+        expect(codes == ['1', '1.1', '1.2', '1.3', '2', '2.1', '2.2'], f'ترقيم البنود الجديدة غلط: {L}')
+        expect(L[4]['d'] == 'بنود مستجدة' and L[4]['x'] and L[5]['x'] and not L[3]['x'], f'مجموعة «بنود مستجدة» غلط: {L}')
+        a.ev("CT.boqEdit.lines.forEach((l,i)=>{if(l.kind!=='sec'&&!l.desc){l.desc='بند '+i;l.rate=100;l.unit='عدد';const d=document.getElementById('bq_d_'+i),r=document.getElementById('bq_r_'+i);if(d)d.value=l.desc;if(r)r.value=100}})"); a.p.wait_for_timeout(200)
+        a.p.click('[data-ct="bqline"]'); a.p.wait_for_timeout(200)
+        L2 = a.ev("CT.boqEdit.lines.map(l=>l.code||'')")
+        expect(L2 == ['1', '1.1', '1.2', '1.3', '1.4', '2', '2.1', '2.2'], f'بند تعاقد بعد «بنود مستجدة» المفروض يتحط قبلها: {L2}')
+        a.ev("CT.boqEdit.lines.forEach((l,i)=>{if(l.kind!=='sec'&&!l.desc){l.desc='بند '+i;l.rate=100;const d=document.getElementById('bq_d_'+i),r=document.getElementById('bq_r_'+i);if(d)d.value=l.desc;if(r)r.value=100}})")
+        a.p.click('[data-ct="bqsave"]'); a.p.wait_for_timeout(600)
+        sv = a.ev("window.__DB.cert_boq.find(x=>x.id==='bq1').data.lines")
+        expect(len(sv) == 8 and sum(1 for x in sv if x.get('extra')) == 3, f'الحفظ ضيّع «مستجد»: {sv}')
+        expect(abs(a.ev("ctCalc(CT.rows.find(x=>x.id==='ca1')).works") - w1) < .01, 'المستخلص المعتمد اتغيّرت قيمته بعد تعديل البنود')
+        # (52) مستخلص المالك
+        a.check('k1 المقاولين')
+    finally:
+        a.close()
+    # المهندس: زرارين جوه المستخلص + القفل
+    sd = k1_seed(); sd['certs'] = [c for c in sd['certs'] if c['id'] != 'cn1']
+    for c in sd['certs']:
+        c['created_by'] = 'u-tech'
+    sd['app_settings'] = [{'key': 'boq_users', 'value': json.dumps(['u-tech'])}]
+    a = App(b, port, sd, TECH)
+    try:
+        a.p.on('dialog', lambda dg: dg.accept())
+        a.ev("SO.boqUsers=['u-tech']"); a.go('__certs'); a.p.wait_for_timeout(400)
+        expect(a.ev("!!document.querySelector('#ctr_ca2 [data-ct=edit]')"), 'المهندس مش شايف «تعديل» على مستخلص مُرسل لسه مااتعتمدش')
+        a.p.click('#ctr_ca2 [data-ct="edit"]'); a.p.wait_for_timeout(400)
+        expect(a.ev("!!document.querySelector('[data-ct=fbqxtra]')"), 'زرار «+ بند مستجد» مش ظاهر جوه المستخلص للمكتب الفني')
+        a.ev("(()=>{const s=document.getElementById('ct_con');if(s&&!s.value){const o=document.createElement('option');o.value=o.textContent='مقاول أحمد';s.appendChild(o);s.value='مقاول أحمد'}})()")  # الموك مابيرجّعش مقاولين الموقع للمهندس
+        a.p.click('[data-ct="fbqxtra"]'); a.p.wait_for_timeout(400)
+        expect(a.ev("document.getElementById('ctBoqBox').open"), 'محرر البنود ما اتفتحش')
+        ro = a.ev("(()=>{const i=CT.boqEdit.lines.findIndex(l=>l.id==='l1');return document.getElementById('bq_r_'+i).readOnly})()")
+        expect(ro, 'فئة بند داخل مستخلص معتمد قديم مفتوحة للمهندس')
+        a.ev("(()=>{const L=CT.boqEdit.lines,x=L[L.length-1];x.desc='تركيب سخان';x.unit='عدد';x.rate=900;const i=L.length-1;document.getElementById('bq_d_'+i).value=x.desc;document.getElementById('bq_r_'+i).value=900;document.getElementById('bq_u_'+i).value='عدد'})()"); a.p.wait_for_timeout(200)
+        a.p.click('[data-ct="bqsave"]'); a.p.wait_for_timeout(700)
+        expect(a.ev("!!CT.form") and 'اكتب كمية البند الجديد' in a.text(), 'بعد الحفظ المفروض يرجع للمستخلص')
+        nid = a.ev("window.__DB.cert_boq.find(x=>x.id==='bq1').data.lines.find(l=>l.desc==='تركيب سخان').id")
+        expect(a.ev(f"!!document.querySelector('[id*=\"{nid}\"]')"), 'البند الجديد مش ظاهر في المستخلص')
+        # المهندس مايقدرش يغيّر فئة البند المقفول
+        a.ev("CT.boqSel={site:'s1',con:'مقاول أحمد',item:'أعمال السباكة'};CT.boqEdit=null;CT.openBoq=true;render();(()=>{const i=CT.boqEdit.lines.findIndex(l=>l.id==='l1'),e=document.getElementById('bq_r_'+i);e.readOnly=false;e.value=999})()")
+        a.p.click('[data-ct="bqsave"]'); a.p.wait_for_timeout(500)
+        expect(a.ev("window.__DB.cert_boq.find(x=>x.id==='bq1').data.lines.find(l=>l.id==='l1').rate") == 200, 'المهندس غيّر فئة بند داخل مستخلص معتمد قديم')
+        a.check('k1 المهندس')
+    finally:
+        a.close()
+    # مستخلص المالك
+    s = cost_seed()
+    s['owner_docs'].append({'id': 'oc3', 'kind': 'cert', 'site_id': 's1', 'data': {'no': 3, 'date': d(1), 'status': 'draft', 'prevNo': 2, 'lines': [
+        {'id': 'l1', 's': 'sc1', 'boq': 'b1', 'desc': 'أعمال السباكة', 'unit': 'مقطوعية', 'cq': 1, 'rate': 100000, 'prevQ': 1, 'prevPct': 80, 'totQ': 1, 'pct': 90},
+        {'id': 'l2', 's': 'sc1', 'boq': 'b2', 'desc': 'توريدات حديد', 'unit': 'طن', 'cq': 20, 'rate': 40000, 'prevQ': 10, 'prevPct': 50, 'totQ': 15, 'pct': 50}]}})
+    a = App(b, port, s, OWNER)
+    try:
+        a.p.on('dialog', lambda dg: dg.accept())
+        a.go('__ocert'); a.p.wait_for_timeout(500); a.ev("OC.site='s1';OC.tab='certs';OC.cur='oc2';render()"); a.p.wait_for_timeout(500)
+        expect(a.ev("!!document.querySelector('[data-oc=creopen]:not([disabled])')"), '«فتح الاعتماد» مقفول رغم إن اللي بعده مسودة بس')
+        a.p.click('[data-oc="creopen"]'); a.p.wait_for_timeout(600)
+        expect(a.ev("window.__DB.owner_docs.find(x=>x.id==='oc2').data.status") == 'draft', 'فتح الاعتماد ما اشتغلش')
+        # اعتماد 3 ممنوع و2 مفتوح
+        a.ev("OC.cur='oc3';OC.ce=null;render()"); a.p.wait_for_timeout(400)
+        expect('مفتوح للتعديل' in a.text(), 'المسودة 3 مش بتنبّه إن 2 مفتوح')
+        a.p.click('[data-oc="cappr"]'); a.p.wait_for_timeout(500)
+        expect(a.ev("window.__DB.owner_docs.find(x=>x.id==='oc3').data.status") == 'draft', 'المستخلص 3 اتعتمد و2 لسه مفتوح')
+        expect(a.ev("ocDraftOf(S.sites.find(x=>x.id==='s1')).id") == 'oc3', 'الحركات الجديدة المفروض تروح لأحدث مسودة')
+        # تعديل 2 واعتماده
+        a.ev("OC.cur='oc2';OC.ce=null;render()"); a.p.wait_for_timeout(400)
+        a.ev("(()=>{const c=ocCeOf(ocCerts('s1').find(x=>x.id==='oc2'));c.data.lines.find(l=>l.id==='l2').totQ=12;c.data.lines.push({id:'l9',s:'sc1',desc:'سطر جديد في 2',unit:'م2',cq:'',rate:50,prevQ:0,totQ:4,pct:100});OC.dirty=true;render()})()"); a.p.wait_for_timeout(300)
+        a.p.click('[data-oc="cappr"]'); a.p.wait_for_timeout(800)
+        expect(a.ev("window.__DB.owner_docs.find(x=>x.id==='oc2').data.status") == 'approved', 'إعادة اعتماد 2 ما اشتغلتش')
+        a.ev("OC.cur='oc3';OC.ce=null;render()"); a.p.wait_for_timeout(500)
+        expect(a.ev("!!document.querySelector('[data-oc=psync]')"), '«حدّث السابق» مش ظاهر في المسودة بعد تعديل اللي قبلها')
+        a.p.click('[data-oc="psync"]'); a.p.wait_for_timeout(400)
+        L = a.ev("OC.ce.data.lines.map(l=>({id:l.id,p:ocNum(l.prevQ),t:ocNum(l.totQ),pp:l.prevPct}))")
+        m = {x['id']: x for x in L}
+        expect(m['l2']['p'] == 12 and m['l2']['t'] == 15, f'«السابق» ما اتحدّثش صح: {L}')
+        expect('l9' in m and m['l9']['p'] == 4 and m['l9']['t'] == 4, f'السطر الجديد في 2 ما اتضافش: {L}')
+        expect(m['l1']['p'] == 1 and m['l1']['t'] == 1, f'سطر ما اتغيرش اتلمس: {L}')
+        expect(not a.ev("!!document.querySelector('[data-oc=psync]')"), 'الكارت لسه ظاهر بعد التحديث')
+        # بعده معتمد ← ممنوع
+        a.ev("(async()=>{const c=ocCerts('s1').find(x=>x.id==='oc3');await ocPut({...c,data:{...ocClone(OC.ce.data),status:'approved'}})})()"); a.p.wait_for_timeout(600)
+        a.ev("OC.cur='oc2';OC.ce=null;render()"); a.p.wait_for_timeout(400)
+        expect(a.ev("!document.querySelector('[data-oc=creopen]:not([disabled])')"), '«فتح الاعتماد» متاح وبعده مستخلص معتمد')
+        a.check('k1 مستخلص المالك')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1)]
 
 def main():
     from playwright.sync_api import sync_playwright
