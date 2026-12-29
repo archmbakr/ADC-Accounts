@@ -2816,6 +2816,17 @@ function ctPrevOf(c,all){const ch=(all||CT.rows).filter(x=>x.id!==c.id&&ctKey(x)
 const ctCanSeePaid=()=>!appIsEngineer()||(isTechR(myRole())&&Array.isArray(CT.paid));
 function ctPaidLive(c){const d=c.data||{},it=ctItem(c),E=appIsEngineer()?(CT.paid||[]).map((e,i)=>({id:'cp'+i,siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
   return accConPaid(c.site_id,c.contractor,it,d.date||'',E,c)}
+/* (53) دفعات لنفس المقاول على بند تاني (مالوش مستخلص عليه) أو باسم قريب — مش محسوبة في «السابق صرفه». عرض بس. */
+function ctOther(c){if(!c||!ctCanSeePaid()||typeof accN!=='function')return null;const d=c.data||{},it=ctItem(c),k=accN(c.contractor),to=d.date||'';if(!k||!it)return null;
+  const E=appIsEngineer()?(CT.paid||[]).map(e=>({siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
+  const here=E.filter(e=>e.siteId===c.site_id&&e.contractor);
+  const certIts=new Set((CT.rows||[]).filter(x=>x.site_id===c.site_id&&accN(x.contractor)===k).map(ctItem));
+  const near=new Set((typeof simNames==='function'?simNames(c.contractor,[...new Set(here.map(e=>String(e.contractor).trim()))]):[]).map(accN).filter(x=>x!==k));
+  const rows=here.filter(e=>(!to||(e.date||'')<=to)&&e.item!==PAY_CON&&e.item!==PAY_CADV).filter(e=>{const ek=accN(e.contractor),ei=String(e.item||'').trim();return (ek===k&&ei!==it&&!certIts.has(ei))||(near.has(ek)&&ei===it)});
+  if(!rows.length)return null;const g=new Map();for(const e of rows){const kk=String(e.contractor).trim()+'|'+String(e.item||'').trim();const x=g.get(kk)||{con:String(e.contractor).trim(),item:String(e.item||'').trim()||'—',n:0,v:0};x.n++;x.v=r2(x.v+amt(e));g.set(kk,x)}
+  return {tot:r2(rows.reduce((a,e)=>a+amt(e),0)),g:[...g.values()].sort((a,b)=>b.v-a.v)}}
+function ctOtherHTML(c){const o=ctOther(c);if(!o)return '';
+  return `<div class="ct-oth"><p class="msg err" style="margin:0 0 6px">توجد دفعات للمقاول نفسه على بند آخر أو باسم قريب منه، وهي غير محسوبة في «السابق صرفه»: <b>${fmt(o.tot)}</b> ${CUR}</p><div class="tbl-wrap"><table><thead><tr><th>الاسم في المصروفات</th><th>البند</th><th class="num">عدد الدفعات</th><th class="num">الإجمالي</th></tr></thead><tbody>${o.g.map(x=>`<tr><td>${esc(x.con)}</td><td>${esc(x.item)}</td><td class="num plain">${x.n}</td><td class="num plain">${fmt(x.v)}</td></tr>`).join('')}</tbody></table></div><p class="note">إذا كانت هذه الدفعات تخص هذا المستخلص، فصحّح البند أو الاسم في المصروفات قبل الاعتماد.</p></div>`}
 /* cumulative quantities: «إجمالي حتى تاريخه» per line; سابق = same line in the previous certificate */
 function ctCalc(c,all){
   all=all||CT.rows;const d=c.data||{},prev=ctPrevOf(c,all),pd=prev?(prev.data||{}):{};
@@ -2903,9 +2914,10 @@ function ctFormHTML(){
     </div>`:''}
     <div class="f c1 half"><label for="ct_date">التاريخ</label><input id="ct_date" type="date" value="${esc(f.date||today())}" ${lockMin()}></div>${lockNote()}
     ${linesHTML}
+    ${k&&k.lines.length&&(ctCanApprove({site_owner:(sites.find(x=>x.id===f.site)||{}).owner})||ctBoqMe(f.site))?'<div class="row fw" style="gap:8px"><button type="button" class="ghost" data-ct="fbqline">+ بند تعاقد</button><button type="button" class="ghost" data-ct="fbqxtra">+ بند مستجد</button><span class="note">يُضاف إلى بنود تعاقد المقاول ويظهر في هذا المستخلص مباشرة.</span></div>':''}
     ${k&&k.lines.length?`<label class="chk fw"><input type="checkbox" id="ct_final" ${f.final?'checked':''}> مستخلص ختامي (يُرد معه تأمين الأعمال المحجوز)</label>
     <div class="f fw"><label for="ct_notes">ملاحظات عامة (اختياري)</label><input id="ct_notes" maxlength="200" value="${esc(f.notes||'')}"></div>
-    <div class="fw" id="ctCalc">${ctSumHTML(k)}</div>`:''}
+    <div class="fw" id="ctCalc">${ctSumHTML(k)}</div><div class="fw" id="ctOth">${ctOtherHTML(c)}</div>`:''}
     <div class="form-foot">${k&&k.lines.length?'<button class="primary" type="submit" data-v="submitted">حفظ وتقديم للاعتماد</button><button type="submit" data-v="draft">حفظ كمسودة</button>':''}<button type="button" data-ct="cancel">إلغاء</button>${CT.msg?`<span class="msg ${CT.msg.ok?'ok':'err'}">${esc(CT.msg.t)}</span>`:''}</div>
     ${k&&k.lines.length?'<p class="note fw">اكتب في «الإجمالي حتى تاريخه» الكمية المنفذة من أول الأعمال حتى اليوم. البند الذي تتركه فارغًا يبقى على كمية المستخلص السابق. يمكن تعديله حتى يعتمده صاحب الموقع؛ بعد الاعتماد لا يُعدَّل إلا إذا فتحه صاحب الموقع أو المدير.</p>':''}
   </form></div>`;
@@ -2977,6 +2989,23 @@ function ctBoqLoad(){
   const b=ctBoqRow(s.site,s.con,s.item);
   CT.boqEdit={key,id:b?b.id:null,lines:b&&Array.isArray((b.data||{}).lines)?JSON.parse(JSON.stringify(b.data.lines)):[{id:'l'+newId(),kind:'sec',desc:''},{id:'l'+newId(),kind:'line',desc:'',unit:'',qty:'',rate:''}]};
 }
+/* (50) بند داخل مستخلص معتمد قديم اتعتمد من غير نسخة بنود (d.boq) ← فئته ووصفه مقفولين لغير المدير وصاحب الموقع */
+function ctBoqOldUse(lid){const s=CT.boqSel;return CT.rows.some(c=>c.status==='approved'&&!(Array.isArray((c.data||{}).boq)&&c.data.boq.length)&&c.site_id===s.site&&c.contractor===s.con&&ctItem(c)===s.item&&((c.data||{}).lines||{})[lid]&&+c.data.lines[lid].tot)}
+const ctBoqLockMe=()=>{const s=CT.boqSel,site=s&&(ctSitesForForm().find(x=>x.id===s.site)||{});return appIsEngineer()&&!ctCanApprove({site_owner:site.owner})};
+const CT_XG='بنود مستجدة';
+/* (51) إضافة بند: k='line' بند تعاقد (قبل مجموعة «بنود مستجدة» لو موجودة) أو 'extra' بند مستجد (تحت المجموعة، تتعمل لو مش موجودة).
+   الأرقام الحالية بتتثبّت الأول (code) عشان الإدراج مايزحزحش أرقام بنود اتسجلت قبل كده. */
+function ctBoqAdd(k){const E=CT.boqEdit;if(!E)return -1;const L=E.lines,auto=ctAutoCodes(L);
+  for(const l of L)if(!String(l.code??'').trim()&&auto[l.id])l.code=auto[l.id];
+  const hasSec=L.some(l=>l.kind==='sec'&&!l.extra),xi=L.findIndex(l=>l.kind==='sec'&&l.extra);
+  const nl={id:'l'+newId(),kind:'line',desc:'',unit:'',qty:'',rate:''};
+  if(k==='extra'){let gi=xi;
+    if(gi<0){const gc=hasSec?String(L.filter(l=>l.kind==='sec').length+1):'م';L.push({id:'l'+newId(),kind:'sec',extra:true,desc:CT_XG,code:gc});gi=L.length-1}
+    const g=L[gi],gc=String(g.code||'م');let n=0;for(let j=gi+1;j<L.length&&L[j].kind!=='sec';j++)n++;
+    nl.extra=true;nl.code=gc==='م'?'م'+(n+1):gc+'.'+(n+1);let at=gi+1+n;L.splice(at,0,nl);return at}
+  const at=xi<0?L.length:xi;let g=null,n=0;for(let j=at-1;j>=0;j--){if(L[j].kind==='sec'){g=L[j];break}n++}
+  const pc=(()=>{for(let j=at-1;j>=0;j--){if(L[j].kind==='sec')break;const c=String(L[j].code||'');const m=c.match(/^(.*?)(\d+)$/);if(m)return m[1]+(+m[2]+1)}return null})();
+  nl.code=pc||(g?String(g.code||'')+'.'+(n+1):String(n+1));L.splice(at,0,nl);return at}
 function ctBoqUsed(lid){const s=CT.boqSel;return CT.rows.some(c=>c.site_id===s.site&&c.contractor===s.con&&ctItem(c)===s.item&&((c.data||{}).lines||{})[lid]&&+c.data.lines[lid].tot)}
 function ctBoqHTML(mySites){
   const s=CT.boqSel,eg=appIsEngineer()&&s&&s.site,cons=eg&&typeof regsFor==='function'?regsFor(s.site).map(x=>({name:x.name})):regNames('contractors'),its=eg&&typeof siteItems==='function'?siteItems(s.site).map(name=>({name})):regNames('items');ctBoqLoad();const E=CT.boqEdit,auto=E?ctAutoCodes(E.lines):{};
@@ -2987,9 +3016,9 @@ function ctBoqHTML(mySites){
     <div class="bq-sel">${ctSel('bq_site','الموقع',mySites.map(x=>({v:x.id,t:x.name})),s.site,'اختر الموقع')}${ctSel('bq_con','المقاول',cons.map(x=>({v:x.name,t:x.name})),s.con,'اختر المقاول')}${ctSel('bq_item','البند',its.map(x=>({v:x.name,t:x.name})),s.item,'اختر البند')}</div>
     ${E?`<div class="tbl-wrap"><table class="ct-lines"><thead><tr><th>م</th><th>البند / المجموعة</th><th>الوحدة</th><th class="num">كمية التعاقد</th><th class="num">الفئة</th><th class="num">القيمة</th><th></th></tr></thead><tbody>
       ${E.lines.map((l,i)=>l.kind==='sec'?`<tr class="ct-sec"><td><input id="bq_c_${i}" data-bq="${i}" data-k="code" value="${esc(l.code??'')}" placeholder="${esc(auto[l.id])}" style="width:56px"></td><td colspan="5"><input id="bq_d_${i}" data-bq="${i}" data-k="desc" value="${esc(l.desc||'')}" placeholder="اسم المجموعة، مثال: أعمال التغذية بالمياه"></td><td class="acts">${ctBoqLinesUnder(E.lines,i)?'':`<button type="button" class="ghost" data-ct="bqdel" data-i="${i}">حذف</button>`}</td></tr>`
-        :`<tr><td><input id="bq_c_${i}" data-bq="${i}" data-k="code" value="${esc(l.code??'')}" placeholder="${esc(auto[l.id])}" style="width:56px"></td><td><input id="bq_d_${i}" data-bq="${i}" data-k="desc" value="${esc(l.desc||'')}" placeholder="وصف البند"></td><td><input id="bq_u_${i}" data-bq="${i}" data-k="unit" value="${esc(l.unit||'')}" placeholder="م.ط / م2 / عدد" style="width:90px"></td><td><input id="bq_q_${i}" data-bq="${i}" data-k="qty" type="number" inputmode="decimal" step="any" value="${+l.qty?l.qty:''}" placeholder="فئة فقط" style="width:100px"></td><td><input id="bq_r_${i}" data-bq="${i}" data-k="rate" type="number" inputmode="decimal" step="any" value="${l.rate??''}" style="width:100px"></td><td class="num plain" id="bq_v_${i}">${+l.qty>0?fmt((+l.qty||0)*(+l.rate||0)):'<span class="note">فئة فقط</span>'}</td><td class="acts">${ctBoqUsed(l.id)?'<span class="note">مستخدم</span>':`<button type="button" class="ghost" data-ct="bqdel" data-i="${i}">حذف</button>`}</td></tr>`).join('')}
+        :(lk=>`<tr${l.extra?' class="ct-xl"':''}><td><input id="bq_c_${i}" data-bq="${i}" data-k="code" value="${esc(l.code??'')}" placeholder="${esc(auto[l.id])}" style="width:56px"></td><td><input id="bq_d_${i}" data-bq="${i}" data-k="desc" value="${esc(l.desc||'')}" placeholder="وصف البند"${lk?' readonly title="داخل مستخلص معتمد قديم — يعدّله المدير أو صاحب الموقع فقط"':''}>${l.extra?'<span class="pill">مستجد</span>':''}${lk?'<span class="note"> 🔒 داخل مستخلص معتمد</span>':''}</td><td><input id="bq_u_${i}" data-bq="${i}" data-k="unit" value="${esc(l.unit||'')}" placeholder="م.ط / م2 / عدد" style="width:90px"></td><td><input id="bq_q_${i}" data-bq="${i}" data-k="qty" type="number" inputmode="decimal" step="any" value="${+l.qty?l.qty:''}" placeholder="فئة فقط" style="width:100px"></td><td><input id="bq_r_${i}" data-bq="${i}" data-k="rate" type="number" inputmode="decimal" step="any" value="${l.rate??''}" style="width:100px"${lk?' readonly':''}></td><td class="num plain" id="bq_v_${i}">${+l.qty>0?fmt((+l.qty||0)*(+l.rate||0)):'<span class="note">فئة فقط</span>'}</td><td class="acts">${ctBoqUsed(l.id)?'<span class="note">مستخدم</span>':`<button type="button" class="ghost" data-ct="bqdel" data-i="${i}">حذف</button>`}</td></tr>`)(ctBoqLockMe()&&ctBoqOldUse(l.id))).join('')}
       </tbody><tfoot><tr><td colspan="5">إجمالي قيمة التعاقد${E&&E.lines.some(ctRateOnly)?' <small class="note">(من دون بنود «فئة فقط» — تُحسب بالكمية المنفذة)</small>':''}</td><td class="num" id="bq_tot">${fmt(total)}</td><td></td></tr></tfoot></table></div>
-      <div class="row"><button type="button" class="ghost" data-ct="bqline">+ بند</button><button type="button" class="ghost" data-ct="bqsec">+ مجموعة</button><button type="button" class="primary" data-ct="bqsave">حفظ بنود التعاقد</button></div>
+      <div class="row"><button type="button" class="ghost" data-ct="bqline">+ بند تعاقد</button><button type="button" class="ghost" data-ct="bqxtra">+ بند مستجد</button><button type="button" class="ghost" data-ct="bqsec">+ مجموعة</button><button type="button" class="primary" data-ct="bqsave">حفظ بنود التعاقد</button></div>
       <div class="row"><span class="filebtn"><button type="button" class="ghost">استيراد من Excel</button><input type="file" id="bqFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="استيراد بنود التعاقد من Excel"></span><button type="button" class="ghost" data-ct="bqtpl">تنزيل نموذج Excel</button></div>
       ${m?`<div class="msg ${m.ok?'ok':'err'}" style="white-space:pre-line">${esc(m.t)}</div>`:''}
       <p class="note">تغيير الفئة أو الكمية يظهر في المستخلصات الجديدة وغير المعتمدة. المستخلصات المعتمدة تحتفظ بالبنود كما كانت وقت اعتمادها.</p>`:''}
@@ -3045,7 +3074,11 @@ async function ctBoqImport(file){
 }
 async function ctBoqSave(){
   ctBoqRead();const E=CT.boqEdit,s=CT.boqSel;if(!E)return;
-  const lines=E.lines.filter(l=>(l.desc||'').trim()||l.kind!=='sec').map(l=>{const code=String(l.code??'').trim(),o=l.kind==='sec'?{id:l.id,kind:'sec',desc:(l.desc||'').trim()}:{id:l.id,kind:'line',desc:(l.desc||'').trim(),unit:(l.unit||'').trim(),qty:+l.qty||0,rate:+l.rate||0};if(code)o.code=code;return o});
+  const lines=E.lines.filter(l=>(l.desc||'').trim()||l.kind!=='sec').map(l=>{const code=String(l.code??'').trim(),o=l.kind==='sec'?{id:l.id,kind:'sec',desc:(l.desc||'').trim()}:{id:l.id,kind:'line',desc:(l.desc||'').trim(),unit:(l.unit||'').trim(),qty:+l.qty||0,rate:+l.rate||0};if(code)o.code=code;if(l.extra)o.extra=true;return o});
+  if(ctBoqLockMe()){const old=(ctBoqRow(s.site,s.con,s.item)||{data:{}}).data.lines||[],om=new Map(old.map(x=>[x.id,x]));
+    const ch=lines.filter(l=>l.kind!=='sec'&&om.has(l.id)&&ctBoqOldUse(l.id)&&((+om.get(l.id).rate||0)!==l.rate||String(om.get(l.id).desc||'').trim()!==l.desc));
+    const gone=old.filter(x=>x.kind!=='sec'&&ctBoqOldUse(x.id)&&!lines.some(l=>l.id===x.id));
+    if(ch.length||gone.length){CT.boqMsg={t:'لا يمكن تغيير فئة بند داخل مستخلص معتمد قديم أو وصفه أو حذفه. اطلب ذلك من المدير أو صاحب الموقع.'};return render()}}
   const bad=lines.filter(l=>l.kind!=='sec'&&(!l.desc||!(l.rate>0)));
   if(bad.length){CT.boqMsg={t:'كل بند يحتاج وصفًا وفئة أكبر من صفر.'};return render()}
   if(!lines.some(l=>l.kind!=='sec')){CT.boqMsg={t:'أضف بندًا واحدًا على الأقل.'};return render()}
@@ -3054,13 +3087,16 @@ async function ctBoqSave(){
   const row={id:E.id||'q'+newId(),site_id:s.site,site_owner:eg?(site&&site.owner)||null:ctOwnerOf(site),contractor:s.con,item:s.item,data:{lines,siteName:site?site.name:'',by:myBy(),at:Date.now()}};
   const {error}=await SB.from('cert_boq').upsert(row,{onConflict:'id'});
   if(error){CT.boqMsg={t:'تعذّر الحفظ: '+errMsg(error,120)};return render()}
-  await ctLoad();CT.boqEdit=null;CT.boqMsg={ok:1,t:'تم حفظ بنود التعاقد.'};render();
+  await ctLoad();CT.boqEdit=null;
+  if(CT.boqBack&&CT.form){CT.boqBack=false;CT.openBoq=false;CT.msg={ok:1,t:'تم حفظ بنود التعاقد. اكتب كمية البند الجديد في المستخلص.'};render();const x=$('#ctFormCard');if(x)x.scrollIntoView({block:'start'});return}
+  CT.boqMsg={ok:1,t:'تم حفظ بنود التعاقد.'};render();
 }
 /* ---------- lists ---------- */
+const ctNoSnap=c=>c.status==='approved'&&!(Array.isArray((c.data||{}).boq)&&c.data.boq.length)&&!!ctBoqRow(c.site_id,c.contractor,ctItem(c));
 function ctListHTML(all,key){
   if(!all.length)return '<p class="note">لا توجد مستخلصات بعد.</p>';
   const pg=pgCut(key||'ct',all,{hl:CT.hl?(c=>c.id===CT.hl):null}),rows=pg.rows;
-  return `${pg.top}<div class="tbl-wrap"><table><thead><tr><th>رقم</th><th>الموقع</th><th>المقاول</th><th>البند</th><th>التاريخ</th><th class="num">الأعمال حتى تاريخه</th><th class="num">صافي المستخلص</th><th>الحالة</th><th></th></tr></thead><tbody>
+  return `${pg.top}<div class="tbl-wrap"><table><thead><tr><th>رقم</th><th>الموقع</th><th>المقاول</th><th>البند</th><th>التاريخ</th><th class="num">الأعمال حتى تاريخه</th><th class="num">التأمين والخصومات</th><th class="num">الصافي بعد الخصومات</th><th class="num">السابق صرفه</th><th class="num">المستحق</th><th>الحالة</th><th></th></tr></thead><tbody>
   ${rows.map(c=>{const k=ctCalc(c),d=c.data||{},ap=ctCanApprove(c),mine=appIsEngineer();
     const acts=[`<button class="ghost" data-ct="print" data-id="${esc(c.id)}">طباعة</button>`];
     if(c.status!=='approved'&&(ap||(mine&&!isLocked((c.data||{}).date))))acts.push(`<button class="ghost" data-ct="edit" data-id="${esc(c.id)}">تعديل</button>`);
@@ -3072,9 +3108,10 @@ function ctListHTML(all,key){
     if(ap&&c.status==='submitted')acts.unshift(`<button class="primary" data-ct="approve" data-id="${esc(c.id)}">اعتماد</button>`);
     if(ap&&c.status==='draft'&&d.overReq&&k.overBlocked)acts.unshift(`<button class="primary" data-ct="overok" data-id="${esc(c.id)}">موافق على الزيادة</button>`,`<button class="ghost" data-ct="overno" data-id="${esc(c.id)}">رجّعه للمهندس</button>`);
     if(ap&&c.status!=='draft')acts.push(`<button class="ghost" data-ct="reopen" data-id="${esc(c.id)}">فتح للتعديل</button>`);
+    if(ap&&c.status==='approved'&&ctNoSnap(c))acts.push(`<button class="ghost" data-ct="snap" data-id="${esc(c.id)}" title="اعتُمد قبل أن يحفظ التطبيق نسخة من البنود مع الاعتماد">ثبّت البنود</button>`);
     if(ap&&c.edit_req)acts.push(`<button class="ghost" data-ct="noreq" data-id="${esc(c.id)}">رفض طلب التعديل</button>`);
     if(mine&&!ap&&c.status==='approved'&&!c.edit_req)acts.push(`<button class="ghost" data-ct="req" data-id="${esc(c.id)}">طلب تعديل</button>`);
-    return `<tr id="ctr_${esc(c.id)}"${CT.hl===c.id?' class="hl"':''}><td><b>${c.no}</b>${d.final?'<span class="pend">ختامي</span>':''}</td><td>${esc(d.siteName||siteNameOf(c.site_id))}</td><td>${esc(c.contractor)}</td><td>${esc(d.item||'')||'—'}</td><td class="date">${esc(d.date||'')}</td><td class="num plain">${fmt(k.works)}</td><td class="num">${k.net==null?'—':fmt(k.net)}</td><td>${ST_L[c.status]||''}${c.status==='draft'&&d.overReq&&k.overBlocked?'<span class="pill pill-neg">زيادة فوق '+CT_OVER+'% — يحتاج إلى موافقة صاحب الموقع</span>':''}${c.status==='draft'&&d.overRej?'<span class="note"> · المدير رجّعه يراجع الكميات</span>':''}${c.edit_req?'<span class="pend">مطلوب تعديله</span>':''}${c._local?'<span class="pend">على الجهاز</span>':''}</td><td class="acts">${acts.join('')}</td></tr>`}).join('')}
+    return `<tr id="ctr_${esc(c.id)}"${CT.hl===c.id?' class="hl"':''}><td><b>${c.no}</b>${d.final?'<span class="pend">ختامي</span>':''}</td><td>${esc(d.siteName||siteNameOf(c.site_id))}</td><td>${esc(c.contractor)}</td><td>${esc(d.item||'')||'<span class="pill pill-neg">دون بند</span>'}</td><td class="date">${esc(d.date||'')}</td><td class="num plain">${fmt(k.works)}</td><td class="num plain">${fmt(r2((+k.ret||0)+(+k.dedCum||0)))}</td><td class="num plain">${fmt(k.after)}</td><td class="num plain">${k.prevPaid==null?'—':fmt(k.prevPaid)}</td><td class="num"><b>${k.net==null?'—':fmt(k.net)}</b>${c.status!=='approved'&&ap?(o=>o?`<div class="note neg" title="دفعات للمقاول نفسه على بند آخر أو باسم قريب">⚠ ${fmt(o.tot)} على بند أو اسم آخر</div>`:'')(ctOther(c)):''}</td><td>${ST_L[c.status]||''}${c.status==='draft'&&d.overReq&&k.overBlocked?'<span class="pill pill-neg">زيادة فوق '+CT_OVER+'% — يحتاج إلى موافقة صاحب الموقع</span>':''}${c.status==='draft'&&d.overRej?'<span class="note"> · المدير رجّعه يراجع الكميات</span>':''}${c.edit_req?'<span class="pend">مطلوب تعديله</span>':''}${c._local?'<span class="pend">على الجهاز</span>':''}</td><td class="acts">${acts.join('')}</td></tr>`}).join('')}
   </tbody></table></div>${pg.bar}`;
 }
 const ctSort=l=>l.slice().sort((a,b)=>(b.data.date||'').localeCompare(a.data.date||'')||b.no-a.no);
@@ -3109,6 +3146,7 @@ function ctRenderPage(){
   $('#pane').innerHTML=`<div class="pane-h"><h2>مستخلصات المقاولين</h2><div class="actions">${CT.form?'':'<button class="primary" data-ct="new">+ مستخلص جديد</button>'}</div></div>${ctNeedSql()}
   ${ovWait.length?`<div class="card due-card"><b>${ovWait.length===1?'مستخلص يحتاج إلى':ovWait.length+' مستخلصات تحتاج إلى'} موافقتك:</b> توجد بنود زادت كميتها على التعاقد بأكثر من ${CT_OVER}%. ستجد «موافق على الزيادة» و«إرجاع للمهندس» بجانبه في الجدول أدناه.</div>`:''}
   ${!CT.form&&CT.msg?`<p class="msg ${CT.msg.ok?'ok':'err'}">${esc(CT.msg.t)}</p>`:''}
+  ${(n=>n?`<div class="card due-card"><b>${n} مستخلص معتمد دون نسخة من بنود التعاقد.</b> اعتُمدت قبل أن يحفظ التطبيق البنود مع الاعتماد، فتغيير فئة أي بند يغيّر قيمتها. راجع قيمها في الجدول أدناه، ثم <button class="ghost" data-ct="snapall">ثبّت البنود فيها جميعًا</button> أو استخدم «ثبّت البنود» بجانب كل مستخلص.</div>`:'')(rows.filter(x=>ctCanApprove(x)&&ctNoSnap(x)).length)}
   ${ctFormHTML()}
   ${pend.length?`<div class="card due-card"><div class="sec-h">بانتظار الاعتماد أو مطلوب تعديلها (${pend.length})</div>${ctListHTML(ctSort(pend),'ct_pend:'+(CT.site||''))}<p class="note">عند الاعتماد يُثبَّت «إجمالي السابق صرفه» من المصروفات المسجّلة على نفس المقاول ونفس البند في نفس الموقع حتى تاريخ المستخلص.</p></div>`:''}
   <div class="card"><div class="sec-h">أرصدة المقاولين حسب آخر مستخلص معتمد</div>
@@ -3197,7 +3235,9 @@ document.addEventListener('click',async ev=>{
   if(a==='dedadd'){ctReadForm();CT.form.deds=(CT.form.deds||[]).concat([{desc:'',amount:''}]);render();const n=document.getElementById('ct_dd_'+(CT.form.deds.length-1));if(n)n.focus();return}
   if(a==='deddel'){ctReadForm();CT.form.deds.splice(+b.dataset.i,1);render();return}
   if(a==='boqgo'){ctReadForm();const f=CT.form;CT.boqSel={site:f.site,con:f.con,item:f.item};CT.boqEdit=null;CT.openBoq=true;render();const x=$('#ctBoqBox');if(x)x.scrollIntoView({block:'start'});return}
-  if(a==='bqline'||a==='bqsec'){ctBoqRead();CT.boqEdit.lines.push(a==='bqsec'?{id:'l'+newId(),kind:'sec',desc:''}:{id:'l'+newId(),kind:'line',desc:'',unit:'',qty:'',rate:''});render();const n=document.getElementById('bq_d_'+(CT.boqEdit.lines.length-1));if(n)n.focus();return}
+  if(a==='bqsec'){ctBoqRead();CT.boqEdit.lines.push({id:'l'+newId(),kind:'sec',desc:''});render();const n=document.getElementById('bq_d_'+(CT.boqEdit.lines.length-1));if(n)n.focus();return}
+  if(a==='bqline'||a==='bqxtra'){ctBoqRead();const at=ctBoqAdd(a==='bqxtra'?'extra':'line');render();const n=document.getElementById('bq_d_'+at);if(n){n.scrollIntoView({block:'center'});n.focus()}return}
+  if(a==='fbqline'||a==='fbqxtra'){ctReadForm();const f=CT.form;if(!f||!(f.site&&f.con&&f.item))return;CT.boqSel={site:f.site,con:f.con,item:f.item};CT.boqEdit=null;CT.openBoq=true;CT.boqBack=true;ctBoqLoad();const at=ctBoqAdd(a==='fbqxtra'?'extra':'line');render();const n=document.getElementById('bq_d_'+at);if(n){n.scrollIntoView({block:'center'});n.focus()}return}
   if(a==='bqdel'){ctBoqRead();CT.boqEdit.lines.splice(+b.dataset.i,1);render();return}
   if(a==='bqsave'){ctBoqSave();return}
   if(a==='bqtpl'){try{const raw=atob(CT_BOQ_TPL),u=Uint8Array.from(raw,ch=>ch.charCodeAt(0));const s=CT.boqSel,nm=['نموذج بنود التعاقد',s.con,s.item].filter(Boolean).join(' - ');await saveFile(safeName(nm)+'.xlsx',new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}catch(e){if(!(e&&e.name==='AbortError'))flash('تعذّر تنزيل النموذج: '+((e&&e.message)||e),1)}return}
@@ -3209,11 +3249,16 @@ document.addEventListener('click',async ev=>{
   if(a==='overok'&&c&&ctCanApprove(c)){const k=ctCalc(c);const d={...c.data,overOk:{tots:ctOverTots(k),by:myBy(),at:Date.now()}};delete d.overReq;delete d.overRej;
     if(await ctSave({...c,status:'submitted',data:d})){CT.msg={ok:1,t:'تمت الموافقة على الزيادة، والمستخلص رقم '+c.no+' أُرسل للاعتماد.'};render()}return}
   if(a==='overno'&&c&&ctCanApprove(c)){const d={...c.data,overRej:{by:myBy(),at:Date.now()}};delete d.overReq;if(await ctSave({...c,status:'draft',data:d})){CT.msg={ok:1,t:'المستخلص رقم '+c.no+' رجع للمهندس يراجع الكميات.'};render()}return}
-  if(a==='approve'&&c){const paid=ctPaidLive(c),lines=ctBoqLines(c),k0=ctCalc(c);
+  if(a==='approve'&&c){if(!ctItem(c)){CT.msg={t:'لا يمكن اعتماد المستخلص رقم '+c.no+' دون «البند». افتحه بزر «تعديل» واختر البند أولًا.'};render();return}
+    const paid=ctPaidLive(c),lines=ctBoqLines(c),k0=ctCalc(c);
     if(k0.overBlocked&&!ctCanApprove(c)){CT.msg={t:'هذا المستخلص فيه بنود زادت على التعاقد بأكثر من '+CT_OVER+'% ومحتاج موافقة صاحب الموقع الأول.'};render();return}
     const ov=k0.overBlocked?{overOk:{tots:ctOverTots(k0),by:myBy(),at:Date.now()}}:{};
     if(await ctSave({...c,status:'approved',edit_req:false,data:{...c.data,...ov,prev_paid:paid,boq:lines,approvedBy:myBy(),approvedAt:Date.now()}})){CT.msg={ok:1,t:'تم اعتماد المستخلص رقم '+c.no+'. السابق صرفه: '+fmtPlain(paid)+' '+CUR+'.'};render()}return}
   if(a==='reopen'&&c){const d={...c.data,reopenedAt:Date.now()};delete d.prev_paid;delete d.boq;delete d.approvedBy;delete d.approvedAt;if(await ctSave({...c,status:'draft',edit_req:false,data:d})){CT.msg={ok:1,t:'تم فتح المستخلص للتعديل.'};render()}return}
+  if(a==='snap'&&c&&ctCanApprove(c)){const L=ctBoqLines(c);if(!L.length)return;if(!confirm('تثبيت بنود التعاقد والفئات الحالية داخل المستخلص رقم '+c.no+' ('+c.contractor+')؟\nبعد ذلك لن يغيّر أي تعديل في فئة البند قيمة هذا المستخلص.\nتأكد أولًا أن قيمته '+fmtPlain(ctCalc(c).works)+' هي نفس القيمة المعتمدة في الورق.'))return;
+    if(await ctSave({...c,data:{...c.data,boq:JSON.parse(JSON.stringify(L)),boqSnapAt:Date.now(),boqSnapBy:myBy()}})){CT.msg={ok:1,t:'تم تثبيت البنود في المستخلص رقم '+c.no+'.'};render()}return}
+  if(a==='snapall'){const L=CT.rows.filter(x=>ctCanApprove(x)&&ctNoSnap(x)&&(!CT.site||x.site_id===CT.site));if(!L.length)return;if(!confirm('تثبيت البنود والفئات الحالية في '+L.length+' مستخلص معتمد؟\nراجع قيمها أولًا في الجدول (الأعمال حتى تاريخه) مقابل الورق.'))return;
+    let n=0;for(const x of L)if(await ctSave({...x,data:{...x.data,boq:JSON.parse(JSON.stringify(ctBoqLines(x))),boqSnapAt:Date.now(),boqSnapBy:myBy()}}))n++;CT.msg={ok:1,t:'تم تثبيت البنود في '+n+' مستخلص.'};render();return}
   if(a==='noreq'&&c){if(await ctSave({...c,edit_req:false})){CT.msg={ok:1,t:'تم رفض طلب التعديل.'};render()}return}
   if(a==='req'&&c){if(await ctSave({...c,edit_req:true})){CT.msg={ok:1,t:'تم إرسال طلب التعديل.'};render()}return}
   if(a==='print'&&c){CT.printing=c;printReport('cert');return}
@@ -10328,7 +10373,7 @@ async function ocNewCert(site){
   if(prev)for(const l of prev.data.lines||[]){const x={...l,prevQ:ocNum(l.totQ),prevPct:ocPct(l)};delete x.gone;delete x.numNote;delete x.qtySet;delete x.sub;delete x.noOv;if(l.shownNo!=null){x.srcNo=l.shownNo;x.srcCert=prev.data.no}delete x.shownNo;lines.push(x)}
   for(const b of P.data.boq||[])if(!lines.some(l=>l.boq===b.id))lines.push({id:'l'+newId(),s:b.s,part:'lab',boq:b.id,...(b.no!=null&&b.no!==''?{no:b.no}:{}),desc:b.desc,unit:b.unit,cq:b.cq,rate:b.rate,prevQ:0,totQ:0,pct:100});
   ocConLines(site,P,T,lines);
-  const row={id:'c'+newId(),kind:'cert',site_id:site.id,site_owner:ocOwnerOf(site),data:{no,date:today(),status:'draft',lines,vals:{},by:myBy(),at:Date.now(),...(manual?{manual:1}:{})}};
+  const row={id:'c'+newId(),kind:'cert',site_id:site.id,site_owner:ocOwnerOf(site),data:{no,date:today(),status:'draft',lines,vals:{},by:myBy(),at:Date.now(),...(manual?{manual:1}:{}),...(prev?{prevNo:prev.data.no,prevAt:prev.data.apprAt||null}:{})}};
   ocRefresh(row,site,P,T);return await ocPut(row)?row:null}
 /* ---------- الصفحة ---------- */
 function ocTabs(site){const R=site?ocReview(site):null,P=site?ocProj(site.id):null,bq=P&&ocIsBoq(ocTplOf(P));
@@ -10435,7 +10480,29 @@ function ocAllMv(site){return rMemo('allmv|'+site.id,()=>{const sid=site.id,pf=i
   return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''))})}
 /* مكان كل حركة في المستخلصات: key ← [{no,ap}] (المسودة المفتوحة قبل المحفوظة) */
 function ocWhere(site){const M=new Map();for(const c0 of ocCerts(site.id)){const c=OC.ce&&OC.ce.id===c0.id?OC.ce:c0;for(const l of c.data.lines||[])if(l.src){const L=M.get(l.src)||[];L.push({no:c.data.no,ap:c.data.status==='approved'});M.set(l.src,L)}}return M}
-const ocDraftOf=site=>{const c=ocCerts(site.id).find(x=>x.data.status!=='approved');return c?(OC.ce&&OC.ce.id===c.id?OC.ce:c):null};
+/* (52) ممكن يبقى فيه أكتر من مسودة (مستخلص قديم اتفتح اعتماده وبعده مسودة) ← الحركات الجديدة بتروح لأحدث مسودة */
+const ocLastDr=sid=>{const L=ocCerts(sid).filter(x=>x.data.status!=='approved');return L[L.length-1]||null};
+const ocDraftOf=site=>{const c=ocLastDr(site.id);return c?(OC.ce&&OC.ce.id===c.id?OC.ce:c):null};
+/* (52) «حدّث السابق»: المسودة بتاخد «السابق» نسخة من المعتمد اللي قبلها وقت إنشائها. لو المعتمد اتعدّل أو اتحذف، السابق يبقى قديم. */
+function ocPrevDiff(c){if(!c||c.data.status==='approved')return null;const all=ocCerts(c.site_id),no=+c.data.no||0;
+  const openB=all.filter(x=>(+x.data.no||0)<no&&x.data.status!=='approved');if(openB.length)return {wait:openB[openB.length-1].data.no};
+  const P=ocPrevCert(c),PL=P?(P.data.lines||[]):[],pm=new Map(PL.map(l=>[l.id,l])),cm=new Set((c.data.lines||[]).map(l=>l.id));
+  const upd=[],add=[],orph=[],rate=[],moved=c.data.prevNo!=null&&(!P||+P.data.no!==+c.data.prevNo);
+  for(const l of c.data.lines||[]){const pl=pm.get(l.id);
+    if(pl){const q=ocNum(pl.totQ),pp=ocPct(pl);if(Math.abs(ocNum(l.prevQ)-q)>1e-9||(l.prevPct!=null&&Math.abs(+l.prevPct-pp)>1e-9))upd.push({l,q,pp});if((+pl.rate||0)!==(+l.rate||0)||String(pl.desc||'')!==String(l.desc||''))rate.push({l,pl})}
+    else if(moved&&ocNum(l.prevQ)>0)orph.push(l)}
+  for(const pl of PL)if(!cm.has(pl.id)&&!pl.gone&&ocNum(pl.totQ)>0)add.push(pl);
+  if(!upd.length&&!add.length&&!orph.length&&!rate.length)return null;return {P,upd,add,orph,rate}}
+function ocPrevCard(c){const d=ocPrevDiff(c);if(!d)return '';
+  if(d.wait)return `<div class="card due-card"><b>المستخلص رقم ${esc(d.wait)} مفتوح للتعديل.</b> يجب اعتماده أولًا قبل اعتماد هذا المستخلص، وبعدها يظهر هنا زر «حدّث السابق» إذا احتاج «السابق» إلى تحديث.</div>`;
+  const pn=d.P?'رقم '+esc(d.P.data.no):'(لا يوجد مستخلص معتمد قبله)';
+  return `<div class="card due-card"><b>تغيّر المستخلص السابق ${pn} بعد إنشاء هذه المسودة.</b>
+   <ul style="margin:6px 0">${d.upd.length?`<li>${d.upd.length} سطر يختلف «السابق» فيه عن «حتى تاريخه» في المستخلص السابق.</li>`:''}${d.add.length?`<li>${d.add.length} سطر في المستخلص السابق غير موجود هنا (سيُضاف بقيمة «السابق» الخاصة به، ويكون «حتى تاريخه» مساويًا للسابق).</li>`:''}${d.orph.length?`<li>${d.orph.length} سطر هنا «السابق» فيه مأخوذ من مستخلص لم يعد موجودًا: ${d.orph.slice(0,5).map(l=>esc(l.desc||'—')).join('، ')}${d.orph.length>5?'…':''} — راجعها يدويًا.</li>`:''}${d.rate.length?`<li>${d.rate.length} سطر تختلف فئته أو بيانه عن المستخلص السابق (لن يتغيّر تلقائيًا): ${d.rate.slice(0,5).map(x=>esc(x.l.desc||'—')).join('، ')}${d.rate.length>5?'…':''}</li>`:''}</ul>
+   ${d.upd.length||d.add.length?'<button type="button" class="primary" data-oc="psync">حدّث السابق</button> <span class="note">يغيّر «السابق» فقط، ولا يتغيّر ما كتبته في «حتى تاريخه».</span>':''}</div>`}
+function ocPrevSync(c){const d=ocPrevDiff(c);if(!d||d.wait)return 0;let n=0;
+  for(const x of d.upd){x.l.prevQ=x.q;x.l.prevPct=x.pp;if(ocNum(x.l.totQ)<x.q)x.l.totQ=x.q;n++}
+  for(const pl of d.add){const x={...JSON.parse(JSON.stringify(pl)),prevQ:ocNum(pl.totQ),prevPct:ocPct(pl),totQ:ocNum(pl.totQ)};for(const k of ['gone','numNote','qtySet','sub','noOv'])delete x[k];if(pl.shownNo!=null){x.srcNo=pl.shownNo;x.srcCert=d.P.data.no}delete x.shownNo;c.data.lines.push(x);n++}
+  c.data.prevNo=d.P?d.P.data.no:null;return n}
 /* سطور المسودة التي يمكن نقلها: مصدرها من هذه الحركات ولم تدخل مستخلصًا معتمدًا */
 function ocDraftLines(site,keys){const c=ocDraftOf(site);if(!c)return {c:null,L:[],kept:0};const W=ocWhere(site),K=new Set(keys),A=(c.data.lines||[]).filter(l=>l.src&&K.has(l.src)),L=A.filter(l=>!(W.get(l.src)||[]).some(x=>x.ap));return {c,L,kept:A.length-L.length}}
 /* بعد النقل: سطر المسودة يتبع مكان حركته الجديد */
@@ -10692,7 +10759,7 @@ function ocCoTab(site){
 /* ---------- المراجعة قبل المستخلص ---------- */
 const OC_ST={in:['داخلة','ok'],old:['في مستخلص سابق','ok'],out:['مستبعدة','no'],bad:['ناقصة','no'],nosec:['قسمها غير موجود','wait'],new:['لم تُراجع','wait'],notype:['من غير نوع','wait']};
 function ocRevTab(site){
-  const R=ocReview(site),P=ocProj(site.id),secs=P.data.secs||[],draft=ocCerts(site.id).find(c=>c.data.status!=='approved');
+  const R=ocReview(site),P=ocProj(site.id),secs=P.data.secs||[],draft=ocLastDr(site.id);
   if(R.needStart)return `<div class="card"><div class="sec-h">قبل المراجعة: من أي تاريخ نبدأ؟</div><p>حدّد تاريخ آخر مستخلص صدر قبل استخدام التطبيق — الفواتير والمصروفات حتى هذا التاريخ ستُحسب «في مستخلص سابق»، وتبدأ المراجعة بعده.</p>
     <div class="row oc-inl" style="gap:8px;align-items:center"><input type="date" id="ocStart" aria-label="تاريخ آخر مستخلص"><button type="button" class="primary" data-oc="setstart">حفظ</button><span class="note">أو استورد المستخلص السابق من Excel:</span>${ocImpBtn()}</div>
     <p class="note">إذا كان هذا أول مستخلص للمشروع، فاختر تاريخًا قبل بداية الأعمال.</p>${ocImpCard(site)}</div>`;
@@ -10716,7 +10783,7 @@ function ocRevTab(site){
    <p class="note">بنود «على حساب الشركة» لا تظهر هنا. المصدر لكل جزء من ملف المشروع (مثلًا التوريدات من فواتير المخزن، والنقل من المصروفات).</p>`}
 /* ---------- المستخلص ---------- */
 function ocCertTab(site){
-  const P=ocProj(site.id),T=ocTplOf(P),certs=ocCerts(site.id),draft=certs.find(c=>c.data.status!=='approved');
+  const P=ocProj(site.id),T=ocTplOf(P),certs=ocCerts(site.id),draft=ocLastDr(site.id);
   if(OC.cur&&!certs.some(c=>c.id===OC.cur)){OC.cur=null;OC.ce=null}
   if(OC.cur)return ocCertEdit(site,P,T,certs.find(c=>c.id===OC.cur));
   const R=ocReview(site);
@@ -10986,7 +11053,7 @@ function ocCertEdit(site,P,T,c0){
   if(only){const x=K.secs.find(q=>q.s.id===only);return x?secHTML(x):''}
   const mvS=!appr&&OC.mv?String(OC.mv).split('|')[0]:'',filled=K.secs.filter(x=>x.ls.length||x.s.id===mvS),empty=K.secs.filter(x=>!x.ls.length&&x.s.id!=='__none'&&x.s.id!==mvS);
   const cf=OC.conf&&OC.conf.id===c.id?`<div class="card" style="background:var(--danger-soft)"><b>عُدِّلت المسودة من «${esc(OC.conf.theirs.editBy||'مستخدم آخر')}»${OC.conf.theirs.editAt?' الساعة '+esc(stamp(OC.conf.theirs.editAt).slice(11)):''} بعد أن فتحتها أنت.</b><p>لم يُحفظ تعديلك حتى لا يمحو تعديله.</p><div class="row" style="gap:8px"><button type="button" class="primary" data-oc="cfnew">افتح النسخة الجديدة</button><button type="button" class="ghost" data-oc="cfmine">احفظ تعديلي فوقه</button></div></div>`:'';
-  return cf+(appr?'':ocDrCard(c.id))+(appr||BQ?'':ocMissCard(site,P))+`<div class="card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="ghost" data-oc="close">← المستخلصات</button><h3 style="margin:0">مستخلص جاري رقم ( ${esc(c.data.no)} )</h3><span class="chip ${appr?'ok':'wait'}">${appr?'معتمد':'مسودة'}</span>${appr?'':`<span class="chip wait oc-dchip" ${OC.dirty?'':'hidden'}>تعديلات غير محفوظة</span>`}
+  return cf+(appr?'':ocDrCard(c.id))+(appr?'':ocPrevCard(c))+(appr||BQ?'':ocMissCard(site,P))+`<div class="card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="ghost" data-oc="close">← المستخلصات</button><h3 style="margin:0">مستخلص جاري رقم ( ${esc(c.data.no)} )</h3><span class="chip ${appr?'ok':'wait'}">${appr?'معتمد':'مسودة'}</span>${appr?'':`<span class="chip wait oc-dchip" ${OC.dirty?'':'hidden'}>تعديلات غير محفوظة</span>`}
     <label class="oc-inl">حتى تاريخ ${appr?'<b>'+esc(ocDmy(c.data.date))+'</b>':`<input type="date" data-ce="date" value="${esc(c.data.date||'')}">`}</label></div>
     ${!appr&&R&&R.n?(()=>{const af=R.open.filter(m=>(m.date||'')>(c.data.date||'')).length,n=R.n-af;return `<div class="${n?'warn-box':'note'}">${n?'⚠ '+n+' '+(n===1?'فاتورة أو مصروف':'فواتير ومصروفات')+' حتى تاريخ المستخلص لم تُراجع بعد — ':'رُوجعت كل الحركات حتى تاريخ المستخلص. '}${af?'بعد التاريخ: '+af+' — ':''}<button type="button" class="linkish" data-oc="tab" data-v="rev">راجعها</button></div>`})():''}
     ${!appr?'<p class="note">تكتب «إجمالي الحصر» ويُحسب الحالي تلقائيًا (الإجمالي − السابق). يُكتب خصم الاستشاري في نسبة التنفيذ (مثل 92.6). كل خانة قابلة للتعديل حتى الاعتماد.</p>':''}</div>
@@ -10995,7 +11062,7 @@ function ocCertEdit(site,P,T,c0){
    ${!appr&&empty.length?`<div class="card"><div class="sec-h">أقسام من غير سطور</div><div class="row" style="gap:6px;flex-wrap:wrap">${empty.map(x=>`<span class="chip">${x.i} — ${esc(x.s.g||x.s.title)} <button type="button" class="linkish" data-oc="${BQ?'nbopen':'ladd'}" data-s="${esc(x.s.id)}" data-p="lab">${BQ?'+ بند جديد':'+ سطر'}</button>${BQ?'':` <button type="button" class="linkish" data-oc="mvopen" data-s="${esc(x.s.id)}" data-p="sup">+ فواتير</button>`}</span>`).join('')}</div>${BQ&&OC.nb&&empty.some(x=>x.s.id===OC.nb)?`<div class="tbl-wrap"><table class="oc-t"><tbody>${ocNbRow(OC.nb,false)}</tbody></table></div>`:''}</div>`:''}
    ${BQ&&!appr&&siteBoss(site)&&site.igMode!=='boq'?`<p class="note">البنود العامة للموقع ممكن تبقى بنود المقايسة نفسها — من «البنود العامة لهذا الموقع» في ملخص الموقع اختار «من مقايسة ملف المشروع».</p>`:''}
    <div class="row" style="gap:8px;flex-wrap:wrap">${appr?'':`<button type="button" class="primary" data-oc="csave">حفظ المسودة</button>`}<button type="button" class="ghost" data-oc="cprint">طباعة / PDF</button><button type="button" class="ghost" data-oc="cxl">Excel</button>
-    ${appr?(S.isManager?(()=>{const nx=ocCerts(site.id).filter(x=>(+x.data.no||0)>(+c0.data.no||0));return nx.length?`<button type="button" class="ghost" disabled>فتح الاعتماد (للمدير)</button><span class="note">بعده مستخلص رقم (${esc(nx[nx.length-1].data.no)}) — احذفه الأول علشان تفتح أو تحذف ده.</span>`:`<button type="button" class="ghost" data-oc="creopen">فتح الاعتماد (للمدير)</button>`})():''):`<button type="button" class="primary" data-oc="cappr">اعتماد بعد مراجعة الاستشاري</button><button type="button" class="ghost" data-oc="cdel">حذف المسودة</button>`}</div>
+    ${appr?(S.isManager?(()=>{const nx=ocCerts(site.id).filter(x=>(+x.data.no||0)>(+c0.data.no||0)&&x.data.status==='approved');return nx.length?`<button type="button" class="ghost" disabled>فتح الاعتماد (للمدير)</button><span class="note">بعده مستخلص معتمد رقم (${esc(nx[nx.length-1].data.no)}) — لا يمكن فتحه أو حذفه ما دام بعده مستخلص معتمد.</span>`:`<button type="button" class="ghost" data-oc="creopen">فتح الاعتماد (للمدير)</button>`})():''):`<button type="button" class="primary" data-oc="cappr">اعتماد بعد مراجعة الاستشاري</button><button type="button" class="ghost" data-oc="cdel">حذف المسودة</button>`}</div>
    ${appr?'':'<p class="note">قبل الاعتماد: عدّل الأرقام بما اعتمده الاستشاري. بعد الاعتماد يُقفل المستخلص، ويُكمل المستخلص التالي منه.</p>'}${appr?'':`<div id="ocBar" class="oc-bar no-print">${ocBarHTML(c,K)}</div>`}`}
 /* فواتير ومصروفات التطبيق المتعلّمة على بند المقايسة: اختيار + تعديل + ترتيب (للمستخلص اليدوي وأي مسودة) */
 const ocInvCands=(siteId,l)=>S.exp.filter(e=>e.siteId===siteId&&!e.deleted&&!e._priv&&l.boq&&e.boq===l.boq).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||String(a.id).localeCompare(String(b.id)));
@@ -11277,8 +11344,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
     flash('حُوِّلت '+L.length+' حركة.');render();return}
   if(a==='cohide'){for(const r of (S.cons||[]).filter(r=>!r.hidden&&r.name&&regNormK(r.name)===regNormK(OC.coCon)&&canEditRec(r)))queue('contractors',r.id,{...clean(r),hidden:true,updated:Date.now()});flash('أُخفي «'+OC.coCon+'» من القائمة.');OC.coCon='';render();return}
   /* المراجعة */
-  if(a==='rin'||a==='rinall'){const R=ocReview(site);const dr0=ocCerts(site.id).find(x=>x.data.status!=='approved'),dt0=dr0?(OC.ce&&OC.ce.id===dr0.id?OC.ce:dr0).data.date||'':'';const ms=a==='rinall'?R.M.filter(m=>m.st==='new'&&(!dt0||(m.date||'')<=dt0)):R.M.filter(m=>m.key===b.dataset.k&&m.st==='new');if(!ms.length)return;
-    let c=ocCerts(site.id).find(x=>x.data.status!=='approved');if(!c){c=await ocNewCert(site);if(!c)return}
+  if(a==='rin'||a==='rinall'){const R=ocReview(site);const dr0=ocLastDr(site.id),dt0=dr0?(OC.ce&&OC.ce.id===dr0.id?OC.ce:dr0).data.date||'':'';const ms=a==='rinall'?R.M.filter(m=>m.st==='new'&&(!dt0||(m.date||'')<=dt0)):R.M.filter(m=>m.key===b.dataset.k&&m.st==='new');if(!ms.length)return;
+    let c=ocLastDr(site.id);if(!c){c=await ocNewCert(site);if(!c)return}
     const open=OC.ce&&OC.ce.id===c.id,row=ocClone(open?OC.ce:c);for(const m of ms)row.data.lines.push(ocLineFromMove(m));const r=await ocSafePut(row,open?OC.ceBase:+(c.data.ver||0));if(r==='conf'){OC.cur=c.id;OC.tab='certs';render();return}if(r==='ok'){if(open){OC.ce=ocClone(row);OC.ceBase=row.data.ver}ocLockSync(site);flash(ms.length===1?'دخلت في المستخلص رقم '+row.data.no+'.':'دخل '+ms.length+' في المستخلص رقم '+row.data.no+'.');render()}return}
   if(a==='rout'||a==='rback'){const P=ocProj(site.id),d=ocClone(P.data);d.rev=d.rev||{};if(a==='rout'){const why=prompt('سبب الاستبعاد:','على حساب المقاول');if(why==null)return;d.rev[b.dataset.k]={st:'out',why:why.trim(),by:myBy(),at:Date.now()};const mm=(ocReview(site).M||[]).find(x=>x.key===b.dataset.k);ocLog('edit',site.id,'مستخلص المالك: استبعاد «'+(mm?mm.desc:b.dataset.k)+'» — السبب: '+why.trim(),mm?mm.val:0)}else delete d.rev[b.dataset.k];
     if(await ocPut({...P,data:d})){OC.pe=null;render()}return}
@@ -11338,12 +11405,15 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc
   if(a==='csave'&&OC.ce){const r=await ocSaveNow(false);if(r==='ok'){flash(OC.dirty?'حُفظت المسودة. ما كتبته أثناء الحفظ لم يُحفظ بعد.':'حُفظت المسودة.');OC.hl=null;OC.pst=null;render()}return}
   if(a==='cfnew'&&OC.conf){const i=OC.rows.findIndex(x=>x.id===OC.conf.id);if(i>=0)OC.rows[i]={...OC.rows[i],data:OC.conf.theirs};OC.conf=null;OC.ce=null;OC.dirty=false;render();return}
   if(a==='cfmine'&&OC.conf&&OC.ce){const r=await ocSafePut(OC.ce,+(OC.conf.theirs.ver||0),true);OC.conf=null;if(r==='ok'){OC.dirty=false;OC.ce=null;ocLockSync(site);flash('حُفظ تعديلك.')}render();return}
-  if(a==='cdel'){if(!confirm('حذف مسودة المستخلص رقم '+c0.data.no+'؟ الفواتير التي فيه تعود «لم تُراجع».'))return;if(await ocDel(c0.id)){ocLog('delete',site.id,'مستخلص المالك: حذف مسودة المستخلص رقم '+c0.data.no,0);OC.cur=null;OC.ce=null;OC.dirty=false;ocLockSync(site);render()}return}
-  if(a==='cappr'){const c=OC.ce||ocClone(c0);if(!confirm('اعتماد المستخلص رقم '+c.data.no+'؟ بعد الاعتماد يُقفل ولا يمكن تعديله.'))return;const P=ocProj(site.id);ocRefresh(c,site,P,ocTplOf(P));
+  if(a==='psync'){const ce=ocCeOf(c0);if(ce.data.status==='approved')return;ocCk();const n=ocPrevSync(ce);if(n){OC.dirty=true;flash('تم تحديث «السابق» في '+n+' سطر. احفظ المستخلص.')}render();return}
+  if(a==='cdel'){const nx=ocCerts(site.id).filter(x=>(+x.data.no||0)>(+c0.data.no||0));if(nx.some(x=>x.data.status==='approved')){flash('بعده مستخلص معتمد، فلا يمكن حذفه.',1);return}if(!confirm('حذف مسودة المستخلص رقم '+c0.data.no+'؟ الفواتير التي فيه تعود «لم تُراجع».'+(nx.length?'\nبعده مسودة رقم '+nx.map(x=>x.data.no).join('، ')+' تأخذ «السابق» منه. بعد الحذف افتحها واضغط «حدّث السابق»، ولن يتغيّر رقمها تلقائيًا.':'')))return;if(await ocDel(c0.id)){ocLog('delete',site.id,'مستخلص المالك: حذف مسودة المستخلص رقم '+c0.data.no,0);OC.cur=null;OC.ce=null;OC.dirty=false;ocLockSync(site);render()}return}
+  if(a==='cappr'){const c=OC.ce||ocClone(c0);{const ob=ocCerts(site.id).filter(x=>(+x.data.no||0)<(+c.data.no||0)&&x.data.status!=='approved');if(ob.length){flash('المستخلص رقم '+ob[ob.length-1].data.no+' مفتوح للتعديل، فاعتمده أولًا.',1);return}}
+    {const pd=ocPrevDiff(c);if(pd&&!pd.wait&&(pd.upd.length||pd.add.length)&&!confirm('«السابق» في هذا المستخلص غير محدّث بعد تعديل المستخلص السابق. هل تعتمده دون «حدّث السابق»؟'))return}
+    if(!confirm('اعتماد المستخلص رقم '+c.data.no+'؟ بعد الاعتماد يُقفل ولا يمكن تعديله.'))return;const P=ocProj(site.id);ocRefresh(c,site,P,ocTplOf(P));
     for(const l of c.data.lines||[]){if(l.noOv)l.shownNo=l.noOv;else if(l.curNo)l.shownNo=l.curNo;else if(l.srcNo&&l.shownNo==null)l.shownNo=l.srcNo;for(const k of ['totQ','rate','cq','pct','prevQ'])if(l[k]!==''&&l[k]!=null&&k!=='cq')l[k]=ocNum(l[k])}
     {const K0=ocCalc(c,P,ocTplOf(P));c.data.vals=c.data.vals||{};for(const r of K0.rows)if(r.k==='pct'&&(c.data.vals[r.id]==null||c.data.vals[r.id]===''))c.data.vals[r.id]=r.mode==='amt'?r.a:r.p}
     c.data.status='approved';c.data.apprBy=myBy();c.data.apprAt=Date.now();const r=await ocSafePut(c,OC.ce?OC.ceBase:+(c0.data.ver||0));if(r==='conf'){c.data.status='draft';render();return}if(r==='ok'){const K=ocCalc(c,P,ocTplOf(P));ocLog('edit',site.id,'مستخلص المالك: اعتماد المستخلص رقم '+c.data.no+' (المستحق '+fmtPlain(K.net)+')',K.net);OC.ce=null;OC.dirty=false;ocLockSync(site);flash('اعتُمد المستخلص رقم '+c.data.no+'.');render()}return}
-  if(a==='creopen'){if(ocCerts(site.id).some(x=>(+x.data.no||0)>(+c0.data.no||0))){flash('بعده مستخلصات — احذفها الأول.',1);return}if(!confirm('فتح اعتماد المستخلص رقم '+c0.data.no+' للتعديل؟'))return;const c=ocClone(c0);c.data.status='draft';const rr=await ocSafePut(c,+(c0.data.ver||0));if(rr==='conf'){OC.conf=null;OC.at=0;await ocLoad();flash('عُدِّل المستخلص من جهاز آخر. حُدِّثت الصفحة، راجعه ثم أعد المحاولة.',1);render();return}if(rr==='ok'){ocLog('edit',site.id,'مستخلص المالك: فتح اعتماد المستخلص رقم '+c.data.no,0);OC.ce=null;render()}return}
+  if(a==='creopen'){const nx=ocCerts(site.id).filter(x=>(+x.data.no||0)>(+c0.data.no||0));if(nx.some(x=>x.data.status==='approved')){flash('بعده مستخلص معتمد، فلا يمكن فتح اعتماده.',1);return}if(!confirm('فتح اعتماد المستخلص رقم '+c0.data.no+' للتعديل؟'+(nx.length?'\nبعده مسودة رقم '+nx.map(x=>x.data.no).join('، ')+'. بعد إعادة اعتماده افتح المسودة واضغط «حدّث السابق».':'')))return;const c=ocClone(c0);c.data.status='draft';const rr=await ocSafePut(c,+(c0.data.ver||0));if(rr==='conf'){OC.conf=null;OC.at=0;await ocLoad();flash('عُدِّل المستخلص من جهاز آخر. حُدِّثت الصفحة، راجعه ثم أعد المحاولة.',1);render();return}if(rr==='ok'){ocLog('edit',site.id,'مستخلص المالك: فتح اعتماد المستخلص رقم '+c.data.no,0);OC.ce=null;render()}return}
   if(a==='cprint'){OC.printing=OC.ce&&OC.ce.id===c0.id?OC.ce:c0;printReport('ocert');return}
   if(a==='cxl'){ocExcel(OC.ce&&OC.ce.id===c0.id?OC.ce:c0);return}
 });
@@ -11495,7 +11565,7 @@ function soPxInv(siteId){if(typeof SO==='undefined'||!SO.d)return [];const nos=s
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oc]');if(!b||S.sel!=='__ocert')return;const a=b.dataset.oc,site=S.sites.find(s=>s.id===OC.site);if(!site)return;
   if(a==='rsort'){OC.rsort=b.dataset.v;render();return}
   if(a==='setstart'){const v=(document.getElementById('ocStart')||{}).value;if(!v){flash('اختر التاريخ.',1);return}const P=ocProj(site.id);if(!P)return;if(await ocPut({...P,data:{...ocClone(P.data),oldTo:v}})){OC.pe=null;flash('ستبدأ المراجعة بعد '+ocDmy(v)+'.');render()}return}
-  if(a==='radj'){const R=ocReview(site),x=R.chg.find(y=>y.key===b.dataset.k);if(!x)return;let c=ocCerts(site.id).find(y=>y.data.status!=='approved');if(!c){c=await ocNewCert(site);if(!c)return}
+  if(a==='radj'){const R=ocReview(site),x=R.chg.find(y=>y.key===b.dataset.k);if(!x)return;let c=ocLastDr(site.id);if(!c){c=await ocNewCert(site);if(!c)return}
     const open=OC.ce&&OC.ce.id===c.id,row=ocClone(open?OC.ce:c);row.data.lines.push({id:'l'+newId(),s:x.s,part:x.part,src:'adj:'+x.key,desc:'تسوية: '+x.desc+' — '+(x.gone?'حُذفت بعد المستخلص رقم '+x.no:'كانت '+fmtPlain(x.was)+' وأصبحت '+fmtPlain(x.now)),unit:'تسوية',cq:'',rate:x.d,prevQ:0,totQ:1,pct:100});
     const r=await ocSafePut(row,open?OC.ceBase:+(c.data.ver||0));if(r==='ok'){if(open){OC.ce=ocClone(row);OC.ceBase=row.data.ver}flash('أُضيف سطر التسوية في المستخلص رقم '+row.data.no+'.');render()}else if(r==='conf'){OC.cur=c.id;OC.tab='certs';render()}return}
   if(a==='lgdel'&&OC.pe){OC.pe.logos=OC.pe.logos||{};delete OC.pe.logos[b.dataset.k];OC.dirty=true;render();return}});
