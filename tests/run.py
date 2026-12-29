@@ -2386,10 +2386,55 @@ def t_k3(b, port):
         a.close()
 
 
+def search_seed(big=0):
+    sd = base_seed()
+    ex = lambda i, am, dt, it, con, nt, **k: doc('expenses/' + i, {'siteId': 's1', 'amount': am, 'date': dt, 'item': it, 'contractor': con, 'method': 'cheque', 'notes': nt, 'created': 1, **k})
+    sd['docs'] += [ex('e1', 6975.35, '2026-11-14', 'توريدات حديد', 'مؤسسة الهدى للأدوات', 'دفعة فاتورة رقم 1346 كابلات', chq='778899'),
+                   ex('e2', 500, '2026-11-15', 'توريدات حديد', 'مورد آخر', 'كابلات صغيرة'), ex('e3', 6975, '2026-11-16', 'أعمال السباكة', 'مقاول أحمد', 'شغل')]
+    sd['store_sites'] = [{'site_id': 's1', 'site_name': 'موقع الاختبار 1', 'site_owner': None}]
+    sd['store_items'] = [{'id': 'si1', 'name': 'كابل نحاس 3*4', 'unit': 'م', 'deleted': False}, {'id': 'si2', 'name': 'لوحة كهرباء', 'unit': 'عدد', 'deleted': False}]
+    mv = lambda i, it, q, p, bon, sup, inv, **k: {'id': i, 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': '2026-11-13', 'deleted': False, 'created_by': 'u-owner', 'created_at': '2026-11-13T10:00:00Z', 'data': {'item': it, 'qty': q, 'price': p, 'supplier': sup, 'sitem': 'توريدات حديد', 'bon': bon, 'inv': inv, 'at': 1}}
+    sd['store_moves'] = [mv('m1', 'si1', 10, 500, 'b1', 'مؤسسة الهدى للأدوات', '1346'), mv('m2', 'si2', 1, 1975.35, 'b1', 'مؤسسة الهدى للأدوات', '1346'), mv('m3', 'si2', 1, 900, 'b2', 'مورد آخر', '55')]
+    for n in range(big):
+        sd['docs'].append(ex(f'z{n}', 100 + n, '2026-10-10', 'توريدات حديد', f'مقاول رقم {n % 90}', f'بيان {n} للتجربة'))
+        if n % 2: sd['store_moves'].append(mv(f'y{n}', 'si2', 2, 10 + n, f'q{n}', f'مورد {n % 60}', str(9000 + n)))
+    return sd
+
+def t_search(b, port):
+    """البحث (62): كلمات بأي ترتيب من خانات مختلفة، الهمزات والتطويل وعلامات الاتجاه و«ج.م»، إجمالي فاتورة المخزن ورقمها في البحث العام، من غير نتائج زيادة، والبحث وأنت تكتب."""
+    a = App(b, port, search_seed(), OWNER); w = a.p.wait_for_timeout
+    try:
+        a.go('__store'); a.ev("SO.site='s1';SO.tab='moves';SO.mvOpen=true;render()"); w(600)
+        site = lambda q: a.p.evaluate("q=>{S.filt={c:'',i:'',from:'',to:'',q};return S.exp.filter(e=>e.siteId==='s1'&&qHit(q,[e.notes,e.contractor,e.item,e.chq],e.amount,e.date)).map(e=>e.id).sort().join()}", q)
+        store = lambda q: a.p.evaluate("q=>{S.sel='__store';SO.site='s1';SO.tab='moves';SO.mvOpen=true;SO.mf={date:'',q};render();return document.querySelectorAll('.so-mv .so-t tbody tr:not(.ct-sec)').length}", q)
+        def glob(q):
+            a.p.evaluate("q=>{S.sel='__search';SR.q=q;render()}", q)
+            t = a.ev("[...document.querySelectorAll('#pane .sec-h')].map(x=>x.innerText)"); f = lambda k: next((int(re.search(r'\((\d+)\)', x).group(1)) for x in t if x.startswith(k)), 0)
+            return f('المصروفات'), f('توريدات المخزن')
+        Q = {'الهدى 6975': ('e1', 2, (1, 2)), 'كابلات الهدى': ('e1', 0, (1, 0)), 'فاتورة 1346': ('e1', 2, (1, 2)), 'موسسة الهدي': ('e1', 2, (1, 2)), 'مؤسسـة الهدى': ('e1', 2, (1, 2)),
+             '\u20666,975\u2069': ('e1,e3', 2, (2, 2)), '6975 ج.م': ('e1,e3', 2, (2, 2)), 'الهدى لوحة': ('', 2, (0, 1)), 'الهدى 900': ('', 0, (0, 0)), 'مورد آخر 1346': ('', 0, (0, 0)), '14-11-2026 الهدى': ('e1', 0, (1, 0)), '٦٩٧٥': ('e1,e3', 2, (2, 2)), 'ليس موجودا': ('', 0, (0, 0))}
+        for q, (s_, st, g) in Q.items():
+            r = (site(q), store(q), glob(q)); expect(r == (s_, st, g), f'البحث عن «{q}»: {r} والمتوقع {(s_, st, g)}')
+        # الكتابة من غير Enter، والمؤشر يفضل في الخانة
+        a.ev("S.filt={c:'',i:'',from:'',to:'',q:''}"); a.go('s1'); a.ev("S.tab='exp';render()"); w(300)
+        a.p.click('#f_q'); a.p.keyboard.type('الهدى 6975', delay=30); w(900)
+        expect(a.ev("S.filt.q") == 'الهدى 6975' and a.ev("document.activeElement.id") == 'f_q', 'البحث وأنت تكتب في الموقع')
+        a.p.keyboard.type(' كابلات', delay=30); w(900); expect(a.ev("document.getElementById('f_q').value") == 'الهدى 6975 كابلات' and a.ev("S.filt.q") == 'الهدى 6975 كابلات', 'الكتابة اتقطعت')
+        a.check('البحث')
+    finally:
+        a.close()
+    a = App(b, port, search_seed(4000), OWNER); w = a.p.wait_for_timeout
+    try:
+        a.go('__store'); w(800)
+        t = a.ev("(()=>{const o=[];for(const q of ['مقاول 77','مورد 9001','بيان 55 للتجربه']){S.sel='__search';SR.q=q;const t=performance.now();render();o.push(Math.round(performance.now()-t))}SO.site='s1';SO.tab='moves';SO.mvOpen=true;SO.mf={date:'',q:'مورد 9001'};S.sel='__store';const t=performance.now();render();o.push(Math.round(performance.now()-t));return o})()")
+        print('   سرعة البحث (ms):', t); expect(max(t) < 3000, f'البحث بطيء: {t}')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search)]
 
 def main():
     from playwright.sync_api import sync_playwright
