@@ -2605,10 +2605,70 @@ def t_techinv(b, port):
     finally:
         a.close()
 
+def dup_seed():
+    """على بيانات g1: سطور مكتوبة يدويًا في مستخلص معتمد وفي المسودة لها حركات مسجّلة."""
+    sd = g1_seed()
+    mv = lambda i, bon, p, dt: {'id': i, 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': dt, 'deleted': False, 'created_by': 'u-eng', 'created_at': '2026-01-01T10:00:00Z',
+                                'data': {'item': 'si1', 'qty': 1, 'price': p, 'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'bon': bon, 'inv': '50' + bon[1:], 'at': 1}}
+    sd['store_moves'] += [mv('m5', 'b5', 900, d(8)), mv('m6', 'b6', 1200, d(7)), mv('m7', 'b7', 700, d(6)), mv('m8', 'b8', 1200, d(5))]
+    hand = lambda i, desc, v, **k: {'id': i, 's': 'sA', 'part': 'sup', 'desc': desc, 'unit': '', 'cq': 1, 'rate': v, 'prevQ': 0, 'totQ': 1, 'pct': 100, **k}
+    c1, c2 = [r['data'] for r in sd['owner_docs'] if r['kind'] == 'cert']
+    c1['lines'].append(hand('h4', 'فاتورة حديد ٥٠٤ قديمة', 4000.4))
+    c2['lines'] += [hand('h4', 'فاتورة حديد ٥٠٤ قديمة', 4000.4, prevQ=1), hand('h5', 'أسياخ تسليح', 900), hand('h7', 'فاتورة رقم 507', 700),
+                    {'id': 'a7', 's': 'sA', 'part': 'sup', 'src': 'i:b:b7', 'desc': 'فاتورة', 'unit': 'فاتورة', 'cq': 1, 'rate': 700, 'prevQ': 0, 'totQ': 1, 'pct': 100},
+                    hand('h9', 'بند آخر', 4321), {**hand('hB', 'أعمال دهان', 1200), 's': 'sB'}]
+    return sd
+
+def t_dups(b, port):
+    """كشف التكرار في مستخلص المالك: يدوي في معتمد، ويدوي في المسودة، وداخل مرتين؛ «إدخال الكل» يترك المشتبه فيه، والربط لا يغيّر القيم ولا المعتمد، و«ليست مكررة» تُحفظ."""
+    a = App(b, port, dup_seed(), OWNER); P = a.p; w = P.wait_for_timeout; dl = []
+    P.on('dialog', lambda x: (dl.append(x.message), x.accept()))
+    st = "S.sites.find(s=>s.id==='s1')"
+    pr = lambda: a.ev(f"ocDups({st}).L.map(p=>[p.m.key,p.x.l.id,p.sure,p.m.st]).sort()")
+    cert = lambda i: a.ev(f"JSON.stringify(ocCerts('s1')[{i}].data)")
+    net = lambda: a.ev("ocCalc(ocLastDr('s1'),ocProj('s1'),ocTplOf(ocProj('s1'))).works")
+    try:
+        g1_open(a, w)
+        want = [['i:b:b4', 'h4', True, 'new'], ['i:b:b5', 'h5', False, 'new'], ['i:b:b7', 'h7', True, 'in']]
+        expect(pr() == want, f'المكرر المكتشف: {pr()}')
+        expect('احتمال تكرار' in P.inner_text('#ocDup') and 'داخلة أيضًا' in P.inner_text('#ocDup'), 'الكارت غير ظاهر في المسودة')
+        a1, w0 = cert(0), net()
+        a.ev("OC.tab='rev';OC.cur=null;render()"); w(300); t = a.text()
+        expect('«فاتورة حديد ٥٠٤ قديمة»' in t and '2 لاحتمال التكرار' in t, 'علامة التكرار غير ظاهرة في المراجعة')
+        # إدخال الكل يترك المشتبه فيه
+        P.click('[data-oc="rinall"]'); w(700)
+        src = lambda: a.ev("ocLastDr('s1').data.lines.filter(l=>l.src).map(l=>l.src).sort()")
+        expect(src() == ['i:b:b1', 'i:b:b2', 'i:b:b6', 'i:b:b7', 'i:b:b8'], f'إدخال الكل: {src()}')
+        expect(net() == w0 + 2400, 'إدخال الكل أضاف قيمة غير صحيحة')
+        # إدخال مفرد لمشتبه فيه يسأل
+        # الربط بسطر في مستخلص معتمد
+        w1 = net(); P.click('#ocDup [data-ocdp="same"][data-l="h4"]'); w(700)
+        expect(a.ev("ocProj('s1').data.rev['i:b:b4'].st") == 'old' and cert(0) == a1 and net() == w1, 'الربط بالمعتمد غيّر المستخلص أو لم يُسجَّل')
+        expect(a.ev(f"ocReview({st}).M.find(m=>m.key==='i:b:b4').st") == 'old', 'الحركة المربوطة ما زالت لم تُراجع')
+        # الداخلة مرتين: يُحذف السطر المكرر ويبقى اليدوي مربوطًا
+        P.click('#ocDup [data-ocdp="same"][data-l="h7"]'); w(700)
+        L7 = a.ev("ocLastDr('s1').data.lines.filter(l=>l.src==='i:b:b7'||l.id==='h7').map(l=>[l.id,l.src,ocNum(l.rate),l.desc])")
+        expect(L7 == [['h7', 'i:b:b7', 700, 'فاتورة رقم 507']] and net() == w1 - 700, f'الداخلة مرتين: {L7}')
+        # ليست مكررة
+        P.click('#ocDup [data-ocdp="not"][data-l="h5"]'); w(700)
+        expect(pr() == [] and P.locator('#ocDup').count() == 0, f'التنبيه لم يختفِ: {pr()}')
+        a.ev("OC.at=0;OC.loaded=false;ocLoad()"); w(500); expect(pr() == [], '«ليست مكررة» لم تُحفظ')
+        a.ev("OC.tab='rev';OC.cur=null;render()"); w(300); P.click('[data-oc="rinall"]'); w(600)
+        expect('i:b:b5' in src() and 'i:b:b4' not in src(), f'بعد المراجعة: {src()}')
+        # إرجاع الربط
+        a.ev("OC.rf='old';render()"); w(200); expect('مكتوبة يدويًا في المستخلص رقم 1' in a.text(), 'سبب «في مستخلص سابق» غير ظاهر')
+        P.click('[data-oc="rback"][data-k="i:b:b4"]'); w(600); expect([x[1] for x in pr()] == ['h4'], 'إرجاع الربط لم يُعد التنبيه')
+        # تنبيه عند الاعتماد
+        a.ev("OC.tab='certs';OC.cur='oc2';OC.ce=null;render()"); w(400); P.click('[data-oc="cappr"]'); w(900)
+        expect(any('احتمال تكرار' in x for x in dl), 'لا تنبيه عند الاعتماد')
+        a.check('كشف التكرار')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups)]
 
 def main():
     from playwright.sync_api import sync_playwright
