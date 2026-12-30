@@ -60,7 +60,7 @@ def base_seed(n_cust=0, n_certs=0, eng='u-eng', tech='u-tech'):
 OWNER = {'id': 'u-owner', 'email': 'owner@test.local', 'name': 'المدير', 'owner': True}
 ENG = {'id': 'u-eng', 'email': 'eng@test.local', 'name': 'م. محمود', 'owner': False}
 TECH = {'id': 'u-tech', 'email': 'tech@test.local', 'name': 'م. سارة', 'owner': False}
-PAGES = ['__all', 's1', '__journal', '__contractors', '__items', '__custody', '__certs', '__store', '__stmts', '__codes', '__trash', '__ocert', '__cost', '__search', '__settings']
+PAGES = ['__all', 's1', '__journal', '__contractors', '__items', '__custody', '__certs', '__store', '__stmts', '__codes', '__trash', '__ocert', '__cost', '__pricing', '__search', '__settings']
 
 # ---------------- التشغيل ----------------
 class Fail(Exception):
@@ -2665,10 +2665,100 @@ def t_dups(b, port):
     finally:
         a.close()
 
+def price_seed():
+    """أرقام وهمية فقط: الأسعار الحقيقية لا تُكتب في الاختبارات."""
+    sd = base_seed()
+    pr = lambda c, n, u, p, g='mat', vat=False, w=0, dt=5: {'id': 'p:' + c, 'kind': 'price', 'ver': 1, 'data': {'code': c, 'name': n, 'unit': u, 'grp': g, 'price': p, 'vat': vat, 'date': d(dt), 'src': 'وهمي', 'waste': w, 'hist': []}}
+    sd['pricing_docs'] = [
+        pr('A', 'رمل تجريبي', 'م3', 100, w=.1), pr('B', 'أسمنت تجريبي', 'طن', 114, vat=True, dt=300), pr('C', 'مصنعية تجريبية', 'م3', 50, g='lab'), pr('D', 'خامة بلا سعر', 'عدد', ''),
+        {'id': 'i:X1', 'kind': 'item', 'ver': 1, 'data': {'code': 'X1', 'name': 'ردم تجريبي', 'sec': 'أعمال ترابية', 'unit': 'م3', 'parts': [{'p': 'A', 'qty': 1, 'waste': ''}, {'p': 'C', 'qty': 1, 'waste': 0}]}},
+        {'id': 'i:X2', 'kind': 'item', 'ver': 1, 'data': {'code': 'X2', 'name': 'خرسانة تجريبية', 'sec': 'خرسانة', 'unit': 'م3', 'parts': [{'p': 'B', 'qty': .5, 'waste': 0}]}},
+        {'id': 'set', 'kind': 'set', 'ver': 1, 'data': {'rules': [{'w': ['ردم'], 'c': 'X1'}], 'exp': [{'n': 'مهندس', 'per': 'm'}]}}]
+    return sd
+
+def t_pricing(b, port):
+    """تسعير المقايسات: استيراد مقايسة، حساب الفئة، السعر المباشر، تغيّر سعر القائمة، نموذج الأسعار والتراجع، الفحص، العرض بلا تكلفة، التثبيت والمراجعة، وتعارض جهازين."""
+    a = App(b, port, price_seed(), OWNER); P = a.p; w = P.wait_for_timeout; dl = []; ans = [True]
+    P.on('dialog', lambda x: (dl.append(x.message), x.accept() if ans[0] else x.dismiss()))
+    xl = lambda js: bytes(a.ev(f"(async()=>{{const b={js};return [...new Uint8Array(b instanceof Blob?await b.arrayBuffer():b)]}})()"))
+    up = lambda sel, by: P.set_input_files(sel, {'name': 'f.xlsx', 'mimeType': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'buffer': by})
+    E = 'pxEst().data'; T = lambda k='gross': a.ev(f"pxCalc({E}).T.{k}"); srv = lambda i: a.ev(f"window.__DB.pricing_docs.find(r=>r.id==={json.dumps(i)})")
+    try:
+        a.go('__pricing'); w(500)
+        expect('تسعير المقايسات' in a.text(), 'الصفحة لم تفتح')
+        P.click('[data-px=new]'); P.fill('#px_n', 'مشروع وهمي'); P.click('[data-px=create]'); w(500)
+        up('#px_boq', xl("XLSX_W.build([{name:'x',rows:[['مقايسة'],['م','وصف البند','الوحدة','الكمية'],['','أعمال الموقع'],[1,'ردم حول المباني','م3',10],[2,'خرسانة تجريبية','م2',4],[3,'بند غريب','عدد',2],['','الإجمالي','','']]}])")); w(700)
+        L = a.ev(f"{E}.lines.map(l=>[l.no,l.item,l.sec,l.qty])")
+        expect(L == [['1', 'X1', 'أعمال الموقع', 10], ['2', 'X2', 'أعمال الموقع', 4], ['3', '', 'أعمال الموقع', 2]], f'الاستيراد: {L}')
+        # الحساب: تكلفة 160 (رمل 110 بالهالك + 50) و50 (114 شامل ÷ 1.14 × 0.5)
+        a.ev(f"Object.assign({E},{{profit:10,safety:0,round:1}});{E}.adm.pct=5;{E}.tax.rows.forEach((r,i)=>r.on=i===1);pxTouch();pxR()"); w(200)
+        want = round(160 * 1.15 / .99 * 1.14) * 10 + round(50 * 1.15 / .99 * 1.14) * 4
+        expect(T() == want and T('miss') == 1, f'الإجمالي {T()} والمتوقع {want}')
+        w(1500); expect(srv('e:' + a.ev('PX.id').split(':')[1])['data']['profit'] == 10 and 'محفوظ' in P.inner_text('#pxSv'), 'لم تُحفظ التسعيرة وحدها')
+        # من دون ضرائب: الأسمنت بسعره الكامل
+        P.click('[data-px=tab][data-v="3"]'); P.click('[data-px=taxon][data-v=""]'); w(200)
+        expect(T() == 160 * 1.15 * 10 + round(57 * 1.15) * 4, f'من دون ضرائب: {T()}')
+        P.click('[data-px=taxon][data-v="1"]'); w(200); expect(T() == want, 'لم يرجع الإجمالي بعد إعادة الضرائب')
+        # سعر مباشر
+        P.click('[data-px=tab][data-v="0"]'); P.click('tbody tr:has-text("بند غريب") [data-px=lopen]'); P.click('[data-px=mode][data-v=d]'); P.fill('#pxd_price', '200'); P.press('#pxd_price', 'Tab'); w(250)
+        want += round(200 * 1.15 / .99 * 1.14) * 2; expect(T() == want and T('miss') == 0, f'السعر المباشر: {T()} / {want}')
+        # تعديل كمية في التحليل لا يغيّر البند الجاهز
+        P.click('tbody tr:has-text("ردم حول") [data-px=lopen]'); P.fill('#pxEq0', '2'); P.press('#pxEq0', 'Tab'); w(250)
+        expect('مُعدَّل لهذا المشروع' in a.text() and srv('i:X1')['data']['parts'][0]['qty'] == 1, 'التعديل وصل للقائمة العامة أو بلا علامة')
+        P.click('[data-px=lorig]'); w(250); expect(T() == want, 'الرجوع للأصل')
+        # السعر في القائمة لا يغيّر التسعيرة إلا بـ«حدِّثها»
+        w(1500); P.click('[data-px=back]'); w(200); P.click('[data-px=pg][data-v=prices]'); P.fill('#pxp_A' if P.locator('#pxp_A').count() else '[data-pxp="A|price"]', '120'); P.press('[data-pxp="A|price"]', 'Tab'); w(500)
+        A = srv('p:A')['data']; expect(A['price'] == 120 and A['hist'][0]['price'] == 100, 'السعر القديم لم يُحفظ في السجل')
+        # نموذج Excel: فارغ = بلا تغيير، وجديد، وخطأ
+        by = xl("pxTplBook([...pxPrices().values()].map(r=>r.data),'x')")
+        import io, zipfile
+        expect(zipfile.ZipFile(io.BytesIO(by)).testzip() is None, 'النموذج تالف')
+        n = a.ev("(async()=>{const r=await XLSX_R.read(await new Blob([pxTplBook([...pxPrices().values()].map(r=>r.data),'x')]).arrayBuffer());return pxUpParse(r,'x')})()")
+        expect(n.get('L') == [] and n['bad'] == [], f'نموذج فارغ غيّر شيئًا: {n}')
+        up('#px_file', xl("XLSX_W.build([{name:'x',rows:[['ن'],PX_H,['B','','','','','','',228,'','','مورد تجريبي',3],['A'],['','خامة جديدة','كجم','','','','',7],['ZZ','مجهول','','','','','',5],['C','','','','','','','abc']]}])")); w(500)
+        t = P.inner_text('#pxUp'); expect('ZZ' not in t and 'الكود غير موجود' in t and 'ليس رقمًا' in t and 'خامة جديدة' in t and '+100%' in t, f'مراجعة النموذج: {t}')
+        P.click('[data-px=upgo]'); w(800); B = srv('p:B')['data']
+        expect(B['price'] == 228 and B['vat'] and B['waste'] == .03 and B['src'] == 'مورد تجريبي' and srv('p:C')['data']['price'] == 50, f'حفظ النموذج: {B}')
+        P.click('[data-px=undo]'); w(900); B = srv('p:B')['data']
+        expect(B['price'] == 114 and B['waste'] == 0 and B['date'] == d(300) and a.ev('pxPrices().size') == 4, f'التراجع: {B}')
+        # النسبة
+        P.click('[data-px=pcto]'); P.fill('#px_pq', 'أسمنت'); P.fill('#px_pp', '10'); P.click('[data-px=pctgo]'); w(200); P.click('[data-px=upgo]'); w(600); expect(srv('p:B')['data']['price'] == 125.4, 'زيادة النسبة')
+        P.click('[data-px=undo]'); w(700)
+        P.click('[data-px=pg][data-v=list]'); P.click('[data-px=open] >> nth=0'); w(300)
+        expect(T() == want and 'تغيّر سعر' in a.text(), 'التسعيرة تغيّرت وحدها أو بلا تنبيه')
+        P.click('.warn-box [data-px=fresh]'); w(300); w2 = want + (round(182 * 1.15 / .99 * 1.14) - round(160 * 1.15 / .99 * 1.14)) * 10; expect(T() == w2, f'بعد التحديث {T()} / {w2}')
+        # الفحص والعرض
+        P.click('.px-hd [data-v=offer]'); w(250); t = a.text()
+        expect('لا تطابق المقايسة' in t and 'أكثر من 6 شهور' in t, 'الفحص لم يكشف الوحدة أو السعر القديم')
+        doc_ = a.ev(f"(x=>x.title+x.sub+x.body)(pxDoc({E}))"); expect('ردم حول المباني' in doc_ and 'مصنعية' not in doc_ and 'الربح' not in doc_ and 'التكلفة' not in doc_, 'العرض يظهر التكلفة')
+        w(1300); P.click('[data-px=st][data-v=sent]'); w(1500); expect(srv(a.ev('PX.id'))['data']['status'] == 'sent' and 'الأسعار مثبّتة' in a.text(), 'لم تُثبَّت')
+        P.click('[data-px=tab][data-v="1"]'); w(200); expect(P.locator('[data-pxm]:not([disabled])').count() == 0, 'السعر يُعدَّل بعد التثبيت')
+        P.click('[data-px=rev] >> nth=0'); w(1500); r = srv(a.ev('PX.id'))['data']; expect(r['rev'] == 1 and r['status'] == 'open' and r['revs'][0]['tot'] == w2, 'المراجعة')
+        # جهاز آخر عدّل التسعيرة: يسأل، و«إلغاء» يفتح نسخته
+        a.ev(f"(()=>{{const r=window.__DB.pricing_docs.find(r=>r.id===PX.id);r.ver+=1;r.data=JSON.parse(JSON.stringify(r.data));r.data.name='من جهاز آخر'}})()"); ans[0] = False
+        P.click('[data-px=tab][data-v="3"]'); P.fill('#pxe_profit', '20'); P.press('#pxe_profit', 'Tab'); w(2300)
+        expect(any('جهاز آخر' in x for x in dl) and a.ev(f"{E}.name") == 'من جهاز آخر' and srv(a.ev('PX.id'))['data']['profit'] == 10, 'التعارض محا تعديل الجهاز الآخر')
+        expect(a.ev("Object.keys(localStorage).every(k=>!localStorage.getItem(k).includes('رمل تجريبي'))"), 'الأسعار محفوظة على الجهاز')
+        a.check('تسعير المقايسات')
+    finally:
+        a.close()
+    # غير المدير لا يراها، ومن دون ملف SQL تظهر رسالة
+    a = App(b, port, price_seed(), TECH)
+    try:
+        a.go('__pricing'); expect('رمل تجريبي' not in a.p.inner_text('body') and 'تسعيرة جديدة' not in a.p.inner_text('body') and a.ev('!pxCan()&&PX.rows===null') and a.p.locator('[data-sel="__pricing"]').count() == 0, 'المكتب الفني فتح التسعير'); a.check('التسعير لغير المدير')
+    finally:
+        a.close()
+    b2 = App(b, port, price_seed(), OWNER)
+    try:
+        b2.ev("window.__MISSING=['pricing_docs'];"); b2.go('__pricing'); b2.p.wait_for_timeout(500)
+        expect('ADC-تسعير-المقايسات.sql' in b2.text(), 'لا رسالة قبل تشغيل ملف SQL')
+    finally:
+        b2.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups), ('pricing', t_pricing)]
 
 def main():
     from playwright.sync_api import sync_playwright
