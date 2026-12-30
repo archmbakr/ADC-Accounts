@@ -2431,10 +2431,63 @@ def t_search(b, port):
     finally:
         a.close()
 
+def speed_seed(ne=900):
+    """بيانات كبيرة بنمط ثابت: موردين ومقاولين ومصروفات وفواتير ومستخلصات."""
+    sd = search_seed()
+    names = [f'مقاول رقم {i}' for i in range(40)] + [f'مورد رقم {i}' for i in range(40)]
+    for x in sd['docs']:
+        if x['path'] == 'items/i1': x['data']['type'] = 'lab'
+        if x['path'] == 'items/i2': x['data']['type'] = 'sup'
+    sd['docs'] += [doc(f'contractors/n{i}', {'name': n, 'kind': 'contractor' if i < 40 else 'supplier', 'created': 5}) for i, n in enumerate(names)]
+    sd['docs'] += [doc('items/g1', {'name': 'أعمال الخرسانة', 'kind': 'group', 'items': ['أعمال السباكة', 'توريدات حديد'], 'created': 1})]
+    for i in range(ne):
+        lab = i % 2
+        sd['docs'].append(doc(f'expenses/v{i}', {'siteId': 's1', 'amount': 100 + i, 'date': d(i % 200 + 1), 'item': 'أعمال السباكة' if lab else 'توريدات حديد',
+                                                'contractor': names[i // 2 % 40 + (0 if lab else 40)], 'method': 'cash', 'notes': f'س {i}', 'created': i}))
+        if not lab:
+            sd['store_moves'].append({'id': f'v{i}', 'site_id': 's1', 'site_owner': None, 'kind': 'in', 'date': d(i % 200 + 30), 'deleted': False, 'created_by': 'u-owner', 'created_at': '2026-01-01T10:00:00Z',
+                                      'data': {'item': 'si1', 'qty': 1, 'price': 90 + i, 'supplier': names[i // 2 % 40 + 40], 'sitem': 'توريدات حديد', 'bon': f'v{i}', 'inv': str(20000 + i), 'at': i}})
+    sd['certs'] = [{'id': f'vc{i}', 'site_id': 's1', 'contractor': names[i], 'no': 1, 'status': 'approved', 'updated_at': '2026-11-01T00:00:00Z', 'data': {'item': 'أعمال السباكة', 'date': d(3), 'cum': 9000}} for i in range(40)]
+    sd['owner_docs'] = [r for r in batch_b_seed()['owner_docs']]
+    return sd
+
+def t_speed(b, port):
+    """السرعة: مستخلص المالك ومستخلصات المقاولين لا يمرّان على كل المصروفات لكل مقاول أو مورد، والأرقام مطابقة للحساب الكامل، والسابق صرفه يتحدّث فورًا؛ أقسام المطابقة الطويلة تعرض 40 والباقي بزر والطباعة كاملة."""
+    a = App(b, port, speed_seed(), OWNER); w = a.p.wait_for_timeout
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("Promise.all([SO.loaded?0:soLoad(),CT.loaded?0:ctLoad()]).then(()=>1)"); w(400)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='certs';OC.cur='oc1';render()"); w(600)
+        # عدد مرات توحيد الأسماء في الرسمة الواحدة = مقياس ثابت لا يتأثر بسرعة الجهاز
+        cnt = "(()=>{const o=SP.alias;let n=0;SP.alias=new Proxy(o,{get:(t,k)=>{n++;return t[k]}});render();SP.alias=o;return n})()"
+        ne = a.ev("S.exp.length")
+        n1 = a.ev(cnt); a.go('__certs'); w(400); n2 = a.ev(cnt)
+        expect(n1 < ne * 30, f'مستخلص المالك يكرر المرور على المصروفات: {n1} مرة لعدد {ne} مصروف')
+        expect(n2 < ne * 30, f'مستخلصات المقاولين تكرر المرور على المصروفات: {n2} مرة لعدد {ne} مصروف')
+        bad = a.ev("""(()=>{const out=[],E=S.exp.filter(e=>!e._priv&&!e.deleted);for(const c of CT.rows){const x=ctPaidLive(c),y=accConPaid(c.site_id,c.contractor,ctItem(c),c.data.date,E.slice(),c);if(x!==y)out.push([c.contractor,x,y])}
+          const o={ids:new Set(['s1'])};for(const r of accSupAll(o)){const f=accSup(r.name,{...o,exps:accExps()});if(f.due!==r.due||f.paid!==r.paid||f.left!==r.left||f.n!==r.n)out.push([r.name,r.due,f.due,r.paid,f.paid])}return [out,CT.rows.length,accSupAll(o).length]})()""")
+        expect(bad[0] == [] and bad[1] == 40 and bad[2] >= 40, f'الأرقام غير مطابقة للحساب الكامل: {bad}')
+        # دفعة جديدة تظهر في «السابق صرفه» من غير انتظار رسم
+        r = a.ev("(()=>{const c=CT.rows.find(x=>x.id==='vc3'),b0=ctPaidLive(c);queue('expenses','new1',{siteId:'s1',amount:555,date:c.data.date,item:ctItem(c),contractor:c.contractor,method:'cash',notes:'',created:Date.now(),updated:Date.now()});return [b0,ctPaidLive(c)]})()")
+        expect(round(r[1] - r[0], 2) == 555, f'السابق صرفه لم يتحدّث بعد تسجيل دفعة: {r}')
+        # المطابقة
+        a.ev("S.sel='__stmts';SP.type='miss';SP.site='s1';SP.rv='all';render()"); w(900)
+        tot = a.ev("rcAll(spMissSites().sites).out.length")
+        big = a.ev("(()=>{const m=new Map();for(const r of rcAll(spMissSites().sites).out){const k=soNorm(r.item)+'|'+r.st;m.set(k,(m.get(k)||0)+1);}return [...m].sort((x,y)=>y[1]-x[1])[0]})()")
+        expect(big[1] > 40, f'بيانات الاختبار لا تكفي: {big}')
+        a.ev(f"RC.ob.set({json.dumps(big[0], ensure_ascii=False)},true);render()"); w(300)
+        n0 = a.p.locator('.rc-r').count(); a.p.locator('[data-rc="more"]').first.click(); w(300)
+        expect(n0 >= 40 and a.p.locator('.rc-r').count() == n0 + big[1] - 40, f'«عرض الباقي» لا يعرض كل الحركات: {n0} ← {a.p.locator(".rc-r").count()} من {big[1]}')
+        a.ev("RC.full=new Set();render()")
+        expect(a.ev("(reportDoc('short').match(/class=\"rc-r /g)||[]).length") == n0 + big[1] - 40, 'طباعة المطابقة ناقصة')
+        a.check('السرعة')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed)]
 
 def main():
     from playwright.sync_api import sync_playwright
