@@ -558,7 +558,8 @@ th.pk,td.pk{width:34px;text-align:center}
 .ch-figs{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:13px;color:var(--muted)}.ch-figs b{display:block;color:var(--fg);font-size:15px;font-variant-numeric:tabular-nums}.ch-figs b.in{color:var(--ok)}.ch-figs b.neg{color:var(--danger)}
 .ch-card h4{font-size:13px;margin:10px 0 4px}.ch-card .tbl-wrap{margin-bottom:6px}
 .sp-prev tr.un td{background:rgba(217,130,43,.07)}
-.ct-calc table{min-width:0!important;width:100%}.rc-card{border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:0 0 12px;break-inside:auto}.rc-ch{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rc-h{margin:0 0 2px;font-size:16px}.rc-pg{min-width:180px;font-size:12px}.rc-bar{height:8px;border-radius:6px;background:var(--sunk,#eee);overflow:hidden;margin-top:4px}.rc-bar i{display:block;height:100%;background:#d9822b}.rc-full .rc-bar i{background:#2e7d4f}.rc-bk{border-radius:8px;margin-top:6px;border-inline-start:4px solid #999;background:rgba(127,127,127,.06)}.rc-bh{display:flex;align-items:center;gap:12px;padding:6px 10px;font-size:14px}.rc-bv{font-size:12px;opacity:.8}.rc-bk.rc-bad{border-color:#c0392b;background:rgba(192,57,43,.08)}.rc-bk.rc-chk{border-color:#d9822b;background:rgba(217,130,43,.09)}.rc-bk.rc-due{border-color:#8a9499}.rc-bk.rc-ok{border-color:#2e7d4f;background:rgba(46,125,79,.06)}.rc-bk.rc-done{border-color:#1D5C86;background:rgba(29,92,134,.08)}.rc-t td,.rc-t th{font-size:13px}.rc-why{font-size:12.5px;max-width:340px}.rc-a{white-space:nowrap}button.sm{padding:3px 9px;font-size:12.5px}.warn-t{color:#c27a1a}.tiles small{font-size:11px;opacity:.8}@media (max-width:700px){.rc-a{white-space:normal}.rc-pg{min-width:0;width:100%}}
+.ct-calc table{min-width:0!important;width:100%}@media screen{.rc-card{content-visibility:auto}}
+.rc-card{border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:0 0 12px;break-inside:auto}.rc-ch{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rc-h{margin:0 0 2px;font-size:16px}.rc-pg{min-width:180px;font-size:12px}.rc-bar{height:8px;border-radius:6px;background:var(--sunk,#eee);overflow:hidden;margin-top:4px}.rc-bar i{display:block;height:100%;background:#d9822b}.rc-full .rc-bar i{background:#2e7d4f}.rc-bk{border-radius:8px;margin-top:6px;border-inline-start:4px solid #999;background:rgba(127,127,127,.06)}.rc-bh{display:flex;align-items:center;gap:12px;padding:6px 10px;font-size:14px}.rc-bv{font-size:12px;opacity:.8}.rc-bk.rc-bad{border-color:#c0392b;background:rgba(192,57,43,.08)}.rc-bk.rc-chk{border-color:#d9822b;background:rgba(217,130,43,.09)}.rc-bk.rc-due{border-color:#8a9499}.rc-bk.rc-ok{border-color:#2e7d4f;background:rgba(46,125,79,.06)}.rc-bk.rc-done{border-color:#1D5C86;background:rgba(29,92,134,.08)}.rc-t td,.rc-t th{font-size:13px}.rc-why{font-size:12.5px;max-width:340px}.rc-a{white-space:nowrap}button.sm{padding:3px 9px;font-size:12.5px}.warn-t{color:#c27a1a}.tiles small{font-size:11px;opacity:.8}@media (max-width:700px){.rc-a{white-space:normal}.rc-pg{min-width:0;width:100%}}
 .oth{display:inline-block;font-size:11px;line-height:1.5;padding:0 6px;border-radius:8px;background:rgba(217,130,43,.18);color:#c27a1a;margin-inline-end:4px}
 @media (max-width:560px){.sp-prev table{font-size:12px}.sp-prev th,.sp-prev td{padding:4px 5px}.sp-prev table.inv-t{table-layout:auto}}
 .sp-prev .in{color:#2e7d4f}.sp-prev tr.pay td{background:rgba(46,125,79,.07)}.sp-prev tr.warn-row td{background:rgba(217,130,43,.12)}.sp-prev tr.tot td{font-weight:700;background:var(--sunk)}.warn-box{border:1px solid #e0b252;background:rgba(217,130,43,.1);padding:8px 10px;border-radius:8px;font-size:13px;margin:8px 0}
@@ -2816,12 +2817,14 @@ function ctAutoCodes(lines){return ctCodes(lines.map(l=>({...l,code:''})))}
 function ctPrevOf(c,all){const ch=(all||CT.rows).filter(x=>x.id!==c.id&&ctKey(x)===ctKey(c)&&x.no<c.no).sort((a,b)=>a.no-b.no);return ch.length?ch[ch.length-1]:null}
 const CT_ENTNOTE='قيد المراجعة - لحين مراجعة الدفعات النهائي',ctEntNote=c=>!!c&&typeof entOn==='function'&&entOn(c.site_id);
 const ctCanSeePaid=()=>!appIsEngineer()||(isTechR(myRole())&&Array.isArray(CT.paid));
-function ctPaidLive(c){const d=c.data||{},it=ctItem(c),E=appIsEngineer()?(CT.paid||[]).map((e,i)=>({id:'cp'+i,siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
+/* 30/12 السرعة: مصروفات المستخلصات مفهرسة بالموقع والمقاول مرة واحدة في كل رسم، بدل المرور على كل المصروفات لكل مستخلص */
+const CPIX=new WeakMap();
+function ctLiveE(){return rMemo('ctLiveE',()=>{const E=appIsEngineer()?(CT.paid||[]).map((e,i)=>({id:'cp'+i,siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted),g=new Map(),st=new Map();for(const e of E)if(e.contractor){const k=e.siteId+'|'+accN(e.contractor);let a=g.get(k);if(!a)g.set(k,a=[]);a.push(e);a=st.get(e.siteId);if(!a)st.set(e.siteId,a=[]);a.push(e)}CPIX.set(E,{g,st});return E})}
+function ctPaidLive(c){const d=c.data||{},it=ctItem(c),E=ctLiveE();
   return accConPaid(c.site_id,c.contractor,it,d.date||'',E,c)}
 /* (53) دفعات لنفس المقاول على بند تاني (مالوش مستخلص عليه) أو باسم قريب — مش محسوبة في «السابق صرفه». عرض بس. */
 function ctOther(c){if(!c||!ctCanSeePaid()||typeof accN!=='function')return null;const d=c.data||{},it=ctItem(c),k=accN(c.contractor),to=d.date||'';if(!k||!it)return null;
-  const E=appIsEngineer()?(CT.paid||[]).map(e=>({siteId:e.site_id,contractor:e.contractor||'',item:e.item||'',date:e.date||'',amount:+e.amount||0})):(S.exp||[]).filter(e=>!e._priv&&!e.deleted);
-  const here=E.filter(e=>e.siteId===c.site_id&&e.contractor);
+  const here=CPIX.get(ctLiveE()).st.get(c.site_id)||[];
   const certIts=new Set((CT.rows||[]).filter(x=>x.site_id===c.site_id&&accN(x.contractor)===k).map(ctItem));
   const near=new Set((typeof simNames==='function'?simNames(c.contractor,[...new Set(here.map(e=>String(e.contractor).trim()))]):[]).map(accN).filter(x=>x!==k));
   const rows=here.filter(e=>(!to||(e.date||'')<=to)&&e.item!==PAY_CON&&e.item!==PAY_CADV).filter(e=>{const ek=accN(e.contractor),ei=String(e.item||'').trim();return (ek===k&&ei!==it&&!certIts.has(ei))||(near.has(ek)&&ei===it)});
@@ -3516,7 +3519,9 @@ function soDiscOf(ds,ns,gross){
 }
 
 /* ---------- the shared list of materials ---------- */
-const soNorm=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ْ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+/* 30/12 السرعة: توحيد الاسم الواحد يُحسب مرة واحدة (نص ← نص، فلا يتقادم) */
+function nMemo(f){const m=new Map();return n=>{const k=String(n||'');let v=m.get(k);if(v===undefined){v=f(k);if(m.size>20000)m.clear();m.set(k,v)}return v}}
+const soNorm=nMemo(s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ْ]/g,'').replace(/\s+/g,' ').trim().toLowerCase());
 const soByName=(a,b)=>String(a.name).localeCompare(String(b.name),'ar');
 const soItems=()=>((SO.d&&SO.d.items)||[]).filter(i=>!i.deleted);
 const soItem=id=>((SO.d&&SO.d.items)||[]).find(i=>i.id===id);
@@ -5467,7 +5472,7 @@ function engNotices(){
 /* ===================== التقارير المختصرة (مورد · موقع · دفعات) ===================== */
 const SP={shape:(()=>{try{return localStorage.getItem('adc_sp_shape')==='full'?'full':'short'}catch(e){return 'short'}})(),isort:(()=>{try{return localStorage.getItem('adc_sp_isort')||'no'}catch(e){return 'no'}})(),type:'site',mode:'now',site:'',owner:'',name:'',item:'',gname:'',iname:'',mmain:'',msub:'',party:'con',from:'',to:'',alias:{},aliasMsg:null,xl:null};
 /* دمج أسماء الموردين: app_settings «name_alias» = {الاسم المكتوب (مطبّع): الاسم في القائمة} */
-function spAliasFrom(rows){const x=(rows||[]).find(z=>z.key==='name_alias');try{SP.alias=x&&x.value?JSON.parse(x.value):{}}catch(e){SP.alias={}}}
+function spAliasFrom(rows){rMemoClear();const x=(rows||[]).find(z=>z.key==='name_alias');try{SP.alias=x&&x.value?JSON.parse(x.value):{}}catch(e){SP.alias={}}}
 const spN=v=>{const n=soNorm(v);const a=SP.alias[n];return a?soNorm(a):n};
 const spShow=v=>{const a=SP.alias[soNorm(v)];return (a||String(v||'')).trim()};
 const spOwnerKey=s=>(s&&s._p)||'';
@@ -5951,7 +5956,7 @@ function spMissWhy(o,A){if(!o.k)return 'المصروف من دون اسم مور
    الترتيب: الربط اليدوي ← نفس البند ونفس المبلغ ← نفس البند بالأقدم ← أي بند بالأقدم ← الدفعات من غير اسم مورد بالمبلغ والتاريخ.
    كل صف = فاتورة (ومعاها الدفعات اللي غطّتها) أو جزء دفعة ما لهوش فاتورة. الحالات: bad فيها فرق / chk تحتاج مراجعة / due مستحق للمورد / ok مطابقة / done تمت المراجعة.
    المراجعات والربط اليدوي وبلاغات المكتب الفني في جدول recon_marks (kind: rev / link / rep). */
-const RC={rows:[],loaded:false,busy:false,missing:false,err:'',at:0,ob:new Map(),lk:null,tried:false};
+const RC={rows:[],loaded:false,busy:false,missing:false,err:'',at:0,ob:new Map(),lk:null,tried:false,h:new Map()};
 const RC_TOL=()=>Math.max(0,+SP.rtol>=0&&SP.rtol!==''&&SP.rtol!=null?+SP.rtol:10),RC_DAYS=()=>Math.max(1,+SP.rdays||30),RC_DUE=60;
 function rcHash(s){let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
 const rcDays=(a,b)=>a&&b?Math.round((Date.parse(b)-Date.parse(a))/864e5):0;
@@ -6040,6 +6045,7 @@ function spMissF(){if(!SO.loaded)return '';const A=rcAll(spMissSites().sites),gs
     +`<div class="f c1"><label for="sp_rtol">حد التقفيل (${CUR})</label><input id="sp_rtol" type="number" inputmode="decimal" min="0" step="any" value="${RC_TOL()}"></div>`
     +`<div class="f c1"><label for="sp_rdays">فرق التاريخ للمراجعة (يوم)</label><input id="sp_rdays" type="number" inputmode="numeric" min="1" step="1" value="${RC_DAYS()}"></div>`
     +`<div class="f c2"><label for="sp_rv">العرض</label><select id="sp_rv"><option value="">البنود التي لم تكتمل مراجعتها</option><option value="all" ${SP.rv==='all'?'selected':''}>كل البنود</option></select></div>`}
+const RC_LIM=40;
 function spMiss(){
   const {sites,off}=spMissSites(),to=spTo(),from=SP.from||'',multi=sites.length>1;
   const ttl='مطابقة الحسابات والمخزن',sub=spScopeTxt(sites)+' · '+(from?'من '+from+' ':'من البداية ')+'إلى '+to;
@@ -6071,12 +6077,13 @@ function spMiss(){
   const lkBox=r=>{if(!RC.lk||RC.lk!==r.key)return '';const L=A.out.filter(z=>z.kind==='i'&&z.site===r.site&&z.left>0.004).sort((a,b)=>(a.k===r.k?0:1)-(b.k===r.k?0:1)||Math.abs(a.left-r.left)-Math.abs(b.left-r.left)).slice(0,40);
     return `<tr class="rc-lk no-print"><td colspan="6"><div class="row" style="gap:8px;flex-wrap:wrap"><select id="rc_lk">${L.map(z=>`<option value="${esc(z.i.id)}">${esc(z.sup||'—')} · ${esc(z.item)} · ${ds(z.i.date)}${z.i.no?' · '+esc(z.i.no):''} · المتبقي ${money0(z.left)}</option>`).join('')}</select>${L.length?`<button type="button" class="primary sm" data-rc="lkgo" data-k="${esc(r.key)}">اربط</button>`:'<span class="note">لا توجد فواتير غير مدفوعة في هذا الموقع.</span>'}<button type="button" class="ghost sm" data-rc="lkx">إلغاء</button></div></td></tr>`};
   const row=r=>`<tr class="rc-r ${RC_ST[r.st][1]}"><td class="tl">${esc(r.sup)||'<i>من دون اسم</i>'}${multi?`<br><small>${esc(spSiteName(r.site))}</small>`:''}</td><td class="tl">${payTxt(r)}</td><td class="tl">${invTxt(r)}</td><td class="n">${dif(r)}</td><td class="tl rc-why">${r.notes.map(esc).join(' · ')}${r.st==='done'?`<br><small>✔ ${esc((r.rv.data||{}).by||'')} — ${esc(String((r.rv.data||{}).day||''))}${(r.rv.data||{}).note?': «'+esc(r.rv.data.note)+'»':''}</small>`:''}${r.rp?`<br><small class="neg">🚩 بلاغ من ${esc((r.rp.data||{}).by||'')}${(r.rp.data||{}).note?': «'+esc(r.rp.data.note)+'»':''}</small>`:''}</td><td class="no-print rc-a">${acts(r)}</td></tr>${lkBox(r)}`;
-  const bucket=(c,s)=>{const L=c.rows.filter(r=>r.st===s);if(!L.length)return '';const id=c.ck+'|'+s,open=RC.ob.has(id)?RC.ob.get(id):(s==='bad'||s==='chk');
+  const bucket=(c,s)=>{const L=c.rows.filter(r=>r.st===s);if(!L.length)return '';const id=c.ck+'|'+s,open=RC.ob.has(id)?RC.ob.get(id):(s==='bad'||s==='chk'),all=!!RC.pr||(RC.full&&RC.full.has(id));
     const v=r2(L.reduce((a,r)=>a+(r.kind==='p'?r.left:r.i.due),0));
     return `<div class="rc-bk ${RC_ST[s][1]}"><div class="rc-bh"><button type="button" class="linkish" data-rc="tog" data-id="${esc(id)}" data-o="${open?1:0}">${open?'▾':'▸'} <b>${RC_ST[s][0]}</b> (${L.length})</button><span class="rc-bv">${money0(v)}</span>${s==='ok'&&can?`<button type="button" class="ghost sm no-print" data-rc="revall" data-ck="${esc(c.ck)}" style="margin-inline-start:auto">✔ راجعتها كلها</button>`:''}</div>
-      ${open?`<div class="tbl-wrap"><table class="rc-t"><thead><tr><th>المورد</th><th>الدفعة (الحسابات)</th><th>الفاتورة (المخزن)</th><th>الفرق</th><th>ملاحظة</th><th class="no-print"></th></tr></thead><tbody>${L.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(row).join('')}</tbody></table></div>`:''}</div>`};
+      ${open?`<div class="tbl-wrap"><table class="rc-t"><thead><tr><th>المورد</th><th>الدفعة (الحسابات)</th><th>الفاتورة (المخزن)</th><th>الفرق</th><th>ملاحظة</th><th class="no-print"></th></tr></thead><tbody>${L.sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,all?L.length:RC_LIM).map(row).join('')}</tbody></table></div>${all||L.length<=RC_LIM?'':`<button type="button" class="ghost sm rc-more" data-rc="more" data-id="${esc(id)}">عرض الباقي (${L.length-RC_LIM})</button>`}`:''}</div>`};
   const card=c=>{const pct=c.tot?Math.round(100*c.n.done/c.tot):100,full=!c.open;
-    return `<div class="rc-card${full?' rc-full':''}"><div class="rc-ch"><div><h4 class="rc-h">${esc(c.item)}${full?` <span class="pill pill-ok">✔ اكتملت المراجعة</span>`:''}</h4><span class="note">${c.g?esc(c.g)+' · ':''}الحسابات ${money0(c.acc)} · المخزن ${money0(c.inv)} · الفرق ${money0(r2(c.acc-c.inv))}${full&&c.last?' · آخر مراجعة: '+esc((c.last.data||{}).by||'')+' '+esc(String((c.last.data||{}).day||'')):''}</span></div>
+    const oh=['bad','chk','due','ok','done'].reduce((a,q)=>{const n=c.n[q];if(!n)return a;const id=c.ck+'|'+q,op=RC.ob.has(id)?RC.ob.get(id):(q==='bad'||q==='chk');return a+34+(op?40+44*Math.min(n,RC_LIM):0)},90);
+    return `<div class="rc-card${full?' rc-full':''}" data-rch="${esc(c.ck)}" style="contain-intrinsic-size:auto ${RC.h.get(c.ck)||oh}px"><div class="rc-ch"><div><h4 class="rc-h">${esc(c.item)}${full?` <span class="pill pill-ok">✔ اكتملت المراجعة</span>`:''}</h4><span class="note">${c.g?esc(c.g)+' · ':''}الحسابات ${money0(c.acc)} · المخزن ${money0(c.inv)} · الفرق ${money0(r2(c.acc-c.inv))}${full&&c.last?' · آخر مراجعة: '+esc((c.last.data||{}).by||'')+' '+esc(String((c.last.data||{}).day||'')):''}</span></div>
       <div class="rc-pg"><div>تمت مراجعة ${c.n.done} من ${c.tot}</div><div class="rc-bar"><i style="width:${pct}%"></i></div></div></div>
       ${['bad','chk','due','ok','done'].map(s=>bucket(c,s)).join('')}</div>`};
   let body=`${RC.missing?'<p class="warn-box">تسجيل «تمت المراجعة» والربط اليدوي والبلاغات يحتاج تحديث قاعدة البيانات «ADC-مطابقة-الحسابات-والمخزن.sql». المقارنة نفسها تعمل.</p>':RC.err?`<p class="msg err">تعذّر تحميل المراجعات: ${esc(RC.err)}</p>`:''}
@@ -6096,6 +6103,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-rc
   const find=()=>rcAll(spMissSites().sites).out.find(r=>r.key===k);
   const base=(kind,r,extra)=>({id:kind+'_'+rcHash(r.key+'|'+rcMe()),site_id:r.site,kind,data:{key:r.key,by:myBy(),uid:rcMe(),at:Date.now(),day:today(),...extra}});
   if(a==='tog'){RC.ob.set(b.dataset.id,b.dataset.o!=='1');S.justSaved=true;render();return}
+  if(a==='more'){(RC.full=RC.full||new Set()).add(b.dataset.id);S.justSaved=true;render();return}
   if(a==='rev'){const r=find();if(!r)return;const note=r.st==='ok'?'':prompt('ملاحظة على المراجعة (اختياري):','');if(note===null)return;if(await rcnPut([base('rev',r,{fp:r.fp,note:note.trim()})]))render();return}
   if(a==='revall'){const L=rcAll(spMissSites().sites).out.filter(r=>soNorm(r.item)===b.dataset.ck&&r.st==='ok');if(!L.length)return;if(!confirm('تسجيل '+L.length+' حركة مطابقة على أنها «تمت المراجعة»؟'))return;if(await rcnPut(L.map(r=>base('rev',r,{fp:r.fp,note:''}))))render();return}
   if(a==='unrev'){const r=find(),M=r?rcMarks('rev',...r.K).filter(m=>rcBoss()||(m.data||{}).uid===rcMe()):[];if(M.length&&confirm('إلغاء «تمت المراجعة» لهذه الحركة؟')&&await rcDel(M.map(m=>m.id)))render();return}
@@ -6293,6 +6301,8 @@ function spRenderPage(){
     const rs=$('#so_rsup');if(rs)rs.onchange=()=>{SO.rep.sup=rs.value;render()};return}
   const owners=spOwners(),sc=spScope(),names=SP.type==='site'?[]:SP.type==='con'?spConNames():spNames(SP.type==='sup'?'sup':'all');
   if(SP.name&&!names.some(n=>spN(n)===spN(SP.name)))SP.name='';
+  /* ارتفاع كل كارت كما هو الآن، حتى لا تتحرك الصفحة بعد إعادة الرسم */
+  if(SP.type==='miss')document.querySelectorAll('#pane .rc-card[data-rch]').forEach(e=>RC.h.set(e.dataset.rch,e.offsetHeight));
   const d=spDoc();
   const opt=(v,t,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(t)}</option>`;
   $('#pane').innerHTML=`<div class="pane-h"><h2>التقارير</h2></div>
@@ -6916,10 +6926,11 @@ function accSup(name,o){o=o||{};const k=accN(name);if(!k)return null;
 /* كل الموردين في نطاق: [{name, site?, ...accSup}] — perSite: حساب لكل (موقع + مورد) */
 function accSupAll(o){o=o||{};const invs=accInvs(o),crs=accCrs(o),exps=o.exps||accExps(),names=new Map();
   for(const x of [...invs,...crs])if(!x.pend&&x.sk&&String(x.sup||'').trim()){const key=(o.perSite?x.site+'|':'')+x.sk;if(!names.has(key))names.set(key,{name:typeof spShow==='function'?spShow(x.sup):String(x.sup).trim(),site:x.site})}
-  return [...names.values()].map(v=>{const oo={...o,invs,crs,exps};if(o.perSite)oo.ids=new Set([v.site]);const r=accSup(v.name,oo);return r&&{...r,name:v.name,site:o.perSite?v.site:''}}).filter(Boolean);
+  const by=(L,f)=>{const g=new Map();for(const x of L){const k=f(x);let a=g.get(k);if(!a)g.set(k,a=[]);a.push(x)}return g},gi=by(invs,x=>x.sk),gc=by(crs,x=>x.sk),ge=by(exps.filter(e=>e.contractor),e=>accN(e.contractor));
+  return [...names.values()].map(v=>{const kk=accN(v.name),oo={...o,invs:gi.get(kk)||[],crs:gc.get(kk)||[],exps:ge.get(kk)||[]};if(o.perSite)oo.ids=new Set([v.site]);const r=accSup(v.name,oo);return r&&{...r,name:v.name,site:o.perSite?v.site:''}}).filter(Boolean);
 }
 /* مدفوع المقاول على بند في موقع (نفس الاسم بعد الدمج، نفس البند) حتى تاريخ */
-function accConPaid(site,con,item,to,exps,xc){const k=accN(con),it=String(item||'').trim(),mine=(exps||accExps()).filter(e=>e.siteId===site&&e.contractor&&accN(e.contractor)===k);return r2((mine.some(e=>e.item===PAY_CON)?conPaySplit(mine,xc):mine).filter(e=>String(e.item||'').trim()===it&&(!to||(e.date||'')<=to)).reduce((a,e)=>a+amt(e),0))}
+function accConPaid(site,con,item,to,exps,xc){const k=accN(con),it=String(item||'').trim(),ix=exps&&CPIX.get(exps),mine=ix?(ix.g.get(site+'|'+k)||[]):(exps||accExps()).filter(e=>e.siteId===site&&e.contractor&&accN(e.contractor)===k);return r2((mine.some(e=>e.item===PAY_CON)?conPaySplit(mine,xc):mine).filter(e=>String(e.item||'').trim()===it&&(!to||(e.date||'')<=to)).reduce((a,e)=>a+amt(e),0))}
 /* المقاولين: آخر مستخلص معتمد لكل (موقع + مقاول + بند). o: {ids, name, to} */
 function accConRows(o){o=o||{};if(typeof CT==='undefined')return [];const g=new Map(),k=o.name?accN(o.name):'';
   for(const c of (CT.rows||[]).filter(c=>c.status==='approved'&&accIn(o,c.site_id,(c.data||{}).date)&&(!k||accN(c.contractor)===k))){const kk=ctKey(c),p=g.get(kk);if(!p||c.no>p.no)g.set(kk,c)}
@@ -7114,7 +7125,8 @@ const S={db:null,canWrite:true,downloads:null,
 const $=s=>document.querySelector(s);
 /* (60) عرض المبلغ لأقرب جنيه (المستخلصات فقط) — الحساب والمحفوظ بالكسور كما هما */
 const fmtM=n=>{const v=+n||0,a=Math.round(Math.round(Math.abs(v)*100)/100);return fmt(v<0&&a?-a:a)},fmtMP=n=>fmtM(n).replace(/[\u2066\u2069]/g,'');
-const fmt=n=>{const v=Math.round(n*100)/100;const t=Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:2});return v<0?'\u2066-'+t+'\u2069':t};
+const NF2=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const fmt=n=>{const v=Math.round(n*100)/100;const t=NF2.format(Math.abs(v));return v<0?'\u2066-'+t+'\u2069':t};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -7231,7 +7243,7 @@ const jLetterOf=id=>jLetters()[id]||'';
 
 /* ---------- data ---------- */
 const COLS={sites:'sites',expenses:'exp',deposits:'dep',counts:'cnt',log:'log',contractors:'cons',items:'items'};
-function merge(){BALM=null;
+function merge(){BALM=null;rMemoClear();
   for(const c in COLS)if(!Array.isArray(S.srv[COLS[c]]))S.srv[COLS[c]]=[];
   const m={};for(const c in COLS)m[c]=new Map(S.srv[COLS[c]].map(x=>[x.id,x]));
   S.pending=S.pending.filter(p=>{if(!m[p.col])return false;const sv=m[p.col].get(p.id);if(APP&&cfIs(p,sv)){cfAdd(p,sv);return false}return !(sv&&(sv.updated||0)>=((p.data&&p.data.updated)||0))});
@@ -9363,7 +9375,7 @@ function regMine(col){
   return list.filter(x=>used.has(x.name)||mine.has(x.name));
 }
 /* القوائم المنسدلة: الأسماء المسجّلة بس (من دون أسماء اتكتبت في مصروفات قديمة ومش في القائمة)، ومن دون تكرار بسبب الإملاء (ة/ه، أ/ا، ى/ي، المسافات) */
-const regNormK=n=>String(n||'').trim().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ');
+const regNormK=nMemo(n=>n.trim().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' '));
 /* 16/12 «إدخال صح»: أسماء شبه بعض (مقاول/مورد/بند) قبل تسجيل اسم جديد */
 const simK=n=>soNorm(n).replace(/[^ء-ي0-9a-z ]/g,' ').split(' ').filter(Boolean).map(w=>w.length>3?w.replace(/^ال/,''):w).join(' ');
 function levD(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j]}if(mn>max)return max+1;p=c}return p[b.length]}
@@ -10005,7 +10017,7 @@ function reportDoc(kind){
   }else if(kind==='cust'&&APP&&CU.printing){
     const x=CU.printing;title=x.title;sub=x.sub;body=x.body;
   }else if(kind==='short'&&APP&&typeof spDoc==='function'){
-    const x=spDoc();if(!x)return '';title=x.title;sub=x.sub;body=x.body;land=true;
+    RC.pr=true;let x;try{x=spDoc()}finally{RC.pr=false}if(!x)return '';title=x.title;sub=x.sub;body=x.body;land=true;
   }else if(kind==='ocert'&&APP&&OC.printing){
     const x=OC.printing.co?ocCoDoc(OC.printing.co):ocDocBody(OC.printing);title=x.title;sub=x.sub;body=x.body;if(x.signs)signs=x.signs;land=!!x.land;if(x.hd)hdx=x.hd;if(x.rep){rep=1;hdInfo=x.hdInfo||'';noStamp=1}
   }else if(kind==='cert'&&APP&&CT.printing){
