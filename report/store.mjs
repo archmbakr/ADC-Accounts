@@ -49,7 +49,7 @@ function invTable(ins, label, unit, nos = new Map()) {
   const invs = [...g.values()].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const pr = invs.some(x => x.priced), cols = pr ? 6 : 4; let G = 0, D = 0, T = 0;
   const body = invs.map(x => { x.gross = r2(x.gross); G += x.gross; D += x.disc;
-    const head = `<tr class="inv"><td colspan="${cols}" class="tl"><b>${x.sitem && nos.get(x.k) ? 'فاتورة ' + esc(x.sitem) + ' رقم ( ' + nos.get(x.k) + ' )' : x.inv ? 'فاتورة رقم ' + esc(x.inv) : 'بدون رقم فاتورة'}</b>${x.sitem && nos.get(x.k) && x.inv ? ' · فاتورة المورد ' + esc(x.inv) : ''} · المورد: <b>${esc(x.sup || '—')}</b> · تاريخ التوريد: <b>${esc(x.date)}</b>${x.by ? ' · سجّله: ' + esc(x.by) : ''}</td></tr>`;
+    const head = `<tr class="inv"><td colspan="${cols}" class="tl"><b>${x.sitem && nos.get(x.k) ? 'فاتورة ' + esc(x.sitem) + ' رقم ( ' + nos.get(x.k) + ' )' : x.inv ? 'فاتورة رقم ' + esc(x.inv) : 'بدون رقم فاتورة'}</b>${x.sitem && nos.get(x.k) && x.inv ? ' · فاتورة المورد ' + esc(x.inv) : ''} · المورد: <b>${esc(x.sup || '—')}</b> · تاريخ التوريد: <b>${esc(x.date)}</b>${x.lines.some(m => (m.data || {}).own) ? ' · <b>من خلال المالك</b>' : ''}${x.by ? ' · سجّله: ' + esc(x.by) : ''}</td></tr>`;
     const ls = x.lines.map(m => { const d = m.data || {}, v = num(d.price) * num(d.qty); return `<tr><td class="tl">${esc(label(d.item))}</td><td class="n">${fmt(d.qty)}</td><td>${esc(unit(d.item))}</td>${pr ? `<td class="n">${num(d.price) ? fmt(d.price) : ''}</td><td class="n">${v ? fmt(v) : ''}</td>` : ''}<td class="tl">${esc(String(d.notes || '').replace(/^فاتورة رقم [^—]*(— )?/, ''))}</td></tr>`; }).join('');
     const net = r2(x.gross - x.disc), tax = x.rate ? r2(net * x.rate / 100) : 0; x.tax = tax; T += tax;
     const sm = (t, v) => `<tr class="sm"><td colspan="4" class="tl">${t}</td><td class="n">${fmt(v)}</td><td></td></tr>`;
@@ -105,7 +105,7 @@ export function storeReport({ sites, moves, items, from, to, since, until, siteN
     for (const g of groups) { if (g.subs) add([g.name], 3); for (const x of g.rows) add([x.it.name, x.it.unit || '', x.r.open, x.r.inQ, x.r.out, x.r.bal, x.r.last ? x.r.last.date : '—']); }
     const wk = invoices(ms).filter(x => (!from || x.date >= from) && (!to || x.date <= to)).sort((a, b) => a.date.localeCompare(b.date));
     if (wk.length) { add([]); add(['توريدات الأسبوع'], 3); add(['التاريخ', 'رقم فاتورة المورد', 'المورد', 'بند التوريد', 'إجمالي الأصناف', 'الخصم', 'الضريبة', 'الإجمالي'], 1);
-      for (const x of wk) add([x.date, x.inv, x.sup + (x.pend ? ' (بانتظار التسجيل)' : ''), x.sitem, r2(x.gross), x.disc || '', x.tax || '', x.due]);
+      for (const x of wk) add([x.date, x.inv, x.sup + (x.pend ? ' (بانتظار التسجيل)' : '') + (x.own ? ' (من خلال المالك)' : ''), x.sitem, r2(x.gross), x.disc || '', x.tax || '', x.due]);
       add(['الإجمالي', '', '', '', r2(wk.reduce((a, x) => a + x.gross, 0)), r2(wk.reduce((a, x) => a + x.disc, 0)), r2(wk.reduce((a, x) => a + x.tax, 0)), r2(wk.reduce((a, x) => a + x.due, 0))], 3); }
     if (dues.length) { add([]); add(['المستحق للموردين والمقاولين'], 3); add(['الاسم', 'النوع', 'البند', 'المصدر', 'المستحق', 'المدفوع', 'المتبقي'], 1);
       for (const r of dues) add([r.name, r.kind, r.item || '', r.note, r.due, r.paid, r.left]);
