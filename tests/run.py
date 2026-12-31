@@ -2842,10 +2842,30 @@ def t_boq_order(b, port):
     finally:
         a.close()
 
+def t_sum_colors(b, port):
+    """ملخص الأعمال في مستخلص المالك: أحمر لو المصروف الفعلي أعلى من قيمة البند، أخضر لو مطابق أو أعلى، على الشاشة فقط، ويتحدث مع الكتابة."""
+    a = App(b, port, batch_b_seed(), OWNER); P = a.p; w = P.wait_for_timeout
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='certs';OC.cur='oc1';render()"); w(500)
+        a.ev("if(!CT.loaded)ctLoad().then(()=>render())"); w(900); a.ev("render()"); w(500)
+        cls = lambda: a.ev("document.getElementById('ocsr_sA').className")
+        act = a.ev("OC.sumAct.m.get('sA').act"); expect(act > 30000, f'الفعلي: {act}')
+        expect('oc-sred' in cls() and P.locator('#ocSum .oc-skey').count() == 1, f'المصروف أعلى ولم يتلوّن أحمر: {cls()}')
+        q = P.locator('#cl_l1_totQ'); q.fill('100'); w(400)
+        expect('oc-sgrn' in cls(), f'لم يتحوّل لأخضر أثناء الكتابة: {cls()}')
+        q.fill(str(act / 30000)); w(400); expect('oc-sgrn' in cls(), f'المطابق ليس أخضر: {cls()}')
+        q.fill('0'); w(400); expect('oc-sred' in cls() or a.ev("!document.getElementById('ocsr_sA')"), 'قيمة صفر مع مصروف')
+        q.fill('1'); w(400)
+        h = a.ev("ocDocBody(OC.ce)"); expect('oc-sred' not in h and 'oc-sgrn' not in h and 'أحمر' not in h, 'الألوان ظهرت في الطباعة')
+        expect(not a.errs, str(a.errs))
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups), ('pricing', t_pricing), ('ownsup', t_owner_supply), ('boqorder', t_boq_order)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups), ('pricing', t_pricing), ('ownsup', t_owner_supply), ('boqorder', t_boq_order), ('sumcolors', t_sum_colors)]
 
 def main():
     from playwright.sync_api import sync_playwright
