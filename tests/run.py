@@ -2755,10 +2755,97 @@ def t_pricing(b, port):
     finally:
         b2.close()
 
+def t_owner_supply(b, port):
+    """توريدات من خلال المالك: تدخل المخزن بالكميات، ولا تُحسب على الشركة، وتنزل في قسم آخر المستخلص لنسبة الإشراف فقط، والسابق يترحّل، والمعتمد يقفل جهتها، والمرتجع يتبعها."""
+    sd = batch_b_seed()
+    sd['store_sites'] = [{'site_id': 's1', 'site_name': 'موقع الاختبار 1', 'site_owner': None}]
+    sd['store_items'] = [{'id': 'si1', 'name': 'كشاف', 'unit': 'عدد', 'deleted': False}, {'id': 'si2', 'name': 'كابل', 'unit': 'م', 'deleted': False}]
+    ts = '2026-11-01T08:00:00Z'
+    mv = lambda i, item, q, p, day=9, kind='in', **x: {'id': i, 'site_id': 's1', 'site_owner': None, 'kind': kind, 'date': d(day), 'deleted': False, 'created_by': 'u-owner', 'created_at': ts, 'updated_at': ts,
+                                                      'data': {'supplier': 'مورد الحديد', 'sitem': 'توريدات حديد', 'item': item, 'qty': q, 'price': p, **x}}
+    sd['store_moves'] = [mv('a1', 'si1', 10, 100, bon='ba', inv='1'), mv('b1', 'si2', 1000, 200, bon='bb', inv='2'), mv('r1', 'si2', 10, 200, kind='ret', bon='br', ref='2')]
+    a = App(b, port, sd, OWNER); P = a.p; w = P.wait_for_timeout; msgs = []; P.on('dialog', lambda x: (msgs.append(x.message), x.accept()))
+    S1 = "S.sites.find(s=>s.id==='s1')"; due = lambda: a.ev("(x=>x?x.due:0)(accSup('مورد الحديد',{ids:new Set(['s1'])}))")
+    K = lambda i='oc1': a.ev(f"(()=>{{const c=OC.ce&&OC.ce.id==='{i}'?OC.ce:OC.rows.find(r=>r.id==='{i}'),P=ocProj('s1'),k=ocCalc(c,P,ocTplOf(P));return {{works:k.works,own:k.own,net:k.net,rows:k.rows.map(r=>[r.k,r.v]),secs:k.secs.map(x=>[x.s.id,x.prev,x.cur,x.tot]),last:k.secs[k.secs.length-1].s.id}}}})()")
+    db = lambda i: a.ev(f"window.__DB.store_moves.find(m=>m.id==='{i}').data")
+    try:
+        a.go('__ocert'); w(500)
+        a.ev("OC.rows.push({id:'tp',kind:'tpl',site_id:null,data:ocDefTpl()});OC.site='s1';OC.tab='certs';OC.cur='oc1';render()"); w(500)
+        k0 = K(); sv0 = dict(map(tuple, k0['rows']))['pct']
+        expect(k0['last'] == '__own' and not any(r[0] == 'own' for r in k0['rows']) and due() == 199000, f'قبل التعليم: {k0} {due()}')
+        # فاتورة الكابلات تتحوّل من داخل «تعديل الفاتورة»
+        a.ev("S.sel='__store';SO.want=SO.site='s1';SO.tab='moves';SO.mvOpen=true;SO.balOpen=true;render()"); w(500)
+        P.click('[data-so=invedit][data-id="b1"]'); P.click('[data-so=own][data-v="1"]'); w(150)
+        expect('نسبة الإشراف' in P.inner_text('.so-ownf'), 'لا يوجد شرح للاختيار'); P.click('#soForm button[type=submit]'); w(900)
+        expect(db('b1').get('own') is True and db('r1').get('own') is True and not db('a1').get('own'), 'العلامة لم تُحفظ على الفاتورة ومرتجعها فقط')
+        expect(due() == 1000, f'ما زالت على حساب المورد: {due()}')
+        a.ev("SO.tab='bal';render()"); w(200); expect(a.ev("soCalc(soSiteMoves('s1')).get('si2').bal") == 990 and 'من خلال المالك' in P.inner_text('.so-bal'), 'المخزن تأثر أو بلا علامة')
+        expect(a.ev("crSoMoves('s1').length") == 1, 'دخلت في التكاليف')
+        # فاتورة جديدة بلا رقم وبلا سعر
+        a.ev("SO.tab='moves';render()"); w(200)
+        P.click('[data-so=new][data-k=in]'); P.click('[data-so=own][data-v="1"]'); P.select_option('#so_sup', 'مورد الحديد'); P.fill('#so_li_0', 'كشاف'); P.fill('#so_lq_0', '50'); P.select_option('#so_sitem', 'توريدات حديد')
+        P.click('#soForm button[type=submit]'); w(200); P.click('[data-so=dupign]'); w(200)
+        if P.locator('#soForm').count(): P.click('#soForm button[type=submit]')
+        w(800); nid = a.ev("(window.__DB.store_moves.find(m=>m.kind==='in'&&m.data.own&&m.data.qty===50)||{}).id")
+        expect(bool(nid), 'لم تُحفظ فاتورة المالك بلا رقم وبلا سعر: ' + a.text()[:200])
+        a.ev("SO.tab='bal';render()"); w(200); ow = a.ev("(b=>b)([...document.querySelectorAll('.so-bal .so-own')].map(x=>x.textContent).join('|'))"); expect('منها 50 من خلال المالك' in ow, f'علامة الصنف المشترك: {ow}')
+        # المراجعة: في مجموعة المالك، وبلا سعر = ناقصة
+        a.ev("S.sel='__ocert';OC.cur=null;OC.tab='rev';OC.rf='all';render()"); w(500)
+        t = P.inner_text('#ocrev___own + .tbl-wrap'); expect('ينقصها السعر' in t and 'مرتجع' in t, f'مجموعة المالك في المراجعة: {t}')
+        a.ev("OC.rf='new';render()"); w(200); P.click('[data-oc=rinall]'); w(1000)
+        a.ev("OC.tab='certs';OC.cur='oc1';render()"); w(500); k = K()
+        works = k0['works'] + 1000; pct = round(works * .1, 2)
+        expect(k['works'] == works and k['own'] == 198000 and dict(map(tuple, k['rows']))['pct'] == pct and dict(map(tuple, k['rows']))['own'] == 19800, f'الحساب: {k}')
+        expect(k['net'] == round(k0['net'] + 1000 * 1.1 + 19800, 2), f"الصافي {k['net']}")
+        rc = a.ev(f"(()=>{{const s={S1},P=ocProj('s1'),T=ocTplOf(P),c=OC.ce,K=ocCalc(c,P,T);return JSON.stringify(ocRecon(s,P,T,c,K,ocReview(s)).rows.map(r=>[r.s.id,r.act]))}})()"); expect('__own' not in rc and '198' not in rc, f'دخلت المطابقة: {rc}')
+        # سطر يدوي (تعاقد لا يدخل المخزن)
+        a.ev("ocFoldSet('__own',true);render()"); w(200); P.click('#ocsw___own [data-oc=ladd]'); w(300)
+        lid = a.ev("OC.ce.data.lines[OC.ce.data.lines.length-1].id"); P.fill(f'#cl_{lid}_desc', 'مصاعد'); P.fill(f'#cl_{lid}_rate', '300000'); P.fill(f'#cl_{lid}_totQ', '1'); P.press(f'#cl_{lid}_totQ', 'Tab'); w(500)
+        expect(K()['own'] == 498000 and K()['works'] == works, 'السطر اليدوي'); expect('498,000' in P.inner_text('#ocsr___own') and '49,800' in P.inner_text('#ocSum'), 'الملخص')
+        doc_ = a.ev("ocDocBody(OC.ce).body"); expect(doc_.index('إجمالي قيمة الأعمال') < doc_.index('توريدات المالك المباشرة') and 'نسبة الإشراف على توريدات المالك' in doc_ and 'مصاعد' in doc_, 'الطباعة')
+        f = a.ev("(async()=>{let o;const b=OCX.build;OCX.build=x=>{o=[...x.cells.entries()];return b(x)};const s=saveFile,q=askFileName;askFileName=async n=>n;saveFile=async()=>{};try{await ocExcel(OC.ce)}finally{OCX.build=b;saveFile=s;askFileName=q}return o.filter(([k,v])=>v.f).map(([k,v])=>[k,v.f,v.v])})()")
+        expect(any(abs(x[2] - 49800) < .01 and '*10/100' in x[1] for x in f if isinstance(x[2], (int, float))), f'معادلة Excel: {f[:12]}')
+        P.click('[data-oc=csave] >> nth=0'); w(800)
+        # الاعتماد، ثم المستخلص التالي يحمل السابق
+        a.ev("(()=>{const c=OC.rows.find(r=>r.id==='oc1');c.data.status='approved';c.data.apprAt=1;OC.ce=null;OC.cur=null;render()})()"); w(200)
+        n2 = a.ev(f"(async()=>{{const r=await ocNewCert({S1});return r&&r.id}})()"); w(500); k2 = K(n2)
+        x = [z for z in k2['secs'] if z[0] == '__own'][0]; expect(x[1:] == [498000, 0, 498000] and k2['works'] == works, f'الترحيل: {k2}')
+        # جهة فاتورة داخل مستخلص معتمد لا تتغيّر
+        a.ev("ocLocksLoad=()=>{};OCL.m.set('mv:b1',{no:1,appr:true});S.sel='__store';SO.site='s1';SO.tab='moves';SO.mvOpen=true;render()"); w(400)
+        P.click('[data-so=invedit][data-id="b1"]'); P.click('[data-so=own][data-v=""]'); P.click('#soForm button[type=submit]'); w(500)
+        expect(db('b1').get('own') is True and 'لا تتغيّر جهة توريدها' in a.text(), 'تغيّرت جهة فاتورة في مستخلص معتمد')
+        a.check('توريدات المالك')
+    finally:
+        a.close()
+
+def t_boq_order(b, port):
+    """ترتيب بنود التعاقد برقمها عند الحفظ: ينتقل لمجموعته، والترتيب رقمي، والمستجد مكانه، والمكرر ينبّه، والكميات تبقى على بنودها."""
+    a = App(b, port, base_seed(), OWNER); P = a.p
+    so = lambda L: a.ev("(L=>{const r=ctBoqSort(L);return {o:r.lines.map(l=>l.id),m:r.moved.map(x=>x.l.id+'>'+(x.g&&x.g.id)),d:r.dup,l:r.lost.map(x=>x.id)}})(" + json.dumps(L) + ")")
+    s = lambda i, c='': {'id': i, 'kind': 'sec', 'desc': i, 'code': c}
+    l = lambda i, c='', **x: {'id': i, 'kind': 'line', 'desc': i, 'code': c, **x}
+    try:
+        r = so([s('g1'), l('a'), l('b'), s('g2'), l('c'), l('d'), s('g3'), l('e'), l('n', '2.3'), {**s('x', '4'), 'extra': True}, l('x1', '4.1', extra=True)])
+        expect(r['o'] == ['g1', 'a', 'b', 'g2', 'c', 'd', 'n', 'g3', 'e', 'x', 'x1'] and r['m'] == ['n>g2'], f'النقل للمجموعة: {r}')
+        r = so([s('g2', '2'), l('t10', '2.10'), l('t2', '2-2'), l('t1', '٢.١')]); expect(r['o'] == ['g2', 't1', 't2', 't10'], f'الترتيب الرقمي: {r}')
+        r = so([l('c', '3'), l('a', '1'), l('b', '2')]); expect(r['o'] == ['a', 'b', 'c'], f'بلا مجموعات: {r}')
+        r = so([s('g1', '1'), l('a', '1.1'), l('z', '9.4'), l('b', '1.1')]); expect(r['l'] == ['z'] and r['d'] == ['1.1'] and r['o'][2] == 'z', f'رقم بلا مجموعة أو مكرر: {r}')
+        L = [s('g1'), l('a'), l('b')]; expect(so(L)['o'] == ['g1', 'a', 'b'], 'غيّر ترتيب بنود بلا أرقام')
+        # من الشاشة: يحفظ وينتقل
+        a.go('__certs'); P.wait_for_timeout(500)
+        ln = lambda i, d_, c, **x: {'id': i, 'kind': 'line', 'desc': d_, 'unit': 'م', 'qty': 5, 'rate': 10, 'code': c, **x}
+        a.ev("CT.boqSel={site:'s1',con:'مقاول أحمد',item:'أعمال السباكة'};CT.openBoq=true;CT.boqEdit={key:ctKeyOf('s1','مقاول أحمد','أعمال السباكة'),id:'q1',lines:" + json.dumps([s('g1', '1'), ln('a', 'أول', '1.1'), s('g2', '2'), ln('c', 'ثان', '2.1'), ln('n', 'جديد', '1.2')]) + "};render()"); P.wait_for_timeout(400)
+        P.click('[data-ct=bqsave]'); P.wait_for_timeout(700); expect(a.ev("window.__DB.cert_boq.length") > 0, 'لم يُحفظ: ' + str(a.ev("JSON.stringify([CT.boqMsg,CT.boqSel,CT.boqEdit])")) + a.text()[:300])
+        o = a.ev("window.__DB.cert_boq.find(r=>r.id==='q1').data.lines.map(l=>l.id)"); expect(o == ['g1', 'a', 'n', 'g2', 'c'], f'الحفظ: {o}')
+        expect('نُقل البند 1.2' in a.text(), 'لا رسالة بالنقل')
+        a.check('ترتيب بنود التعاقد')
+    finally:
+        a.close()
+
 TESTS = [('owner', t_owner_pages), ('paging', t_load_paging), ('custody', t_custody_pager), ('certs', t_certs_pager),
          ('engineer', t_engineer), ('tech', t_tech), ('limits', t_limits), ('limits_quiet', t_limits_quiet),
          ('journal', t_journal), ('reports', t_reports), ('mobile_ui', t_mobile_ui), ('errors', t_errors), ('resync', t_resync), ('stuck', t_stuck_queue),
-         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups), ('pricing', t_pricing)]
+         ('retention', t_cert_retention), ('site_groups', t_site_groups), ('cost', t_cost_review), ('owner_boq', t_owner_boq), ('cert15', t_cert15), ('mvpick', t_mvpick), ('c19', t_c19), ('tree20', t_tree20), ('c21', t_c21), ('fixes27', t_fixes27), ('abc', t_batch_abc), ('batch_d', t_batch_d), ('overhead', t_overhead), ('batch12', t_batch12), ('bqvis', t_bq_visibility), ('qtyconc', t_qtyconc), ('batch14', t_batch14), ('simplify', t_simplify), ('cost_new', t_cost_new), ('entry_ok', t_entry_ok), ('batch_a', t_batch_a), ('batch_b', t_batch_b), ('safe1', t_safe1), ('items1', t_items1), ('type1', t_type1), ('entry1', t_entry1), ('petty', t_petty), ('month', t_month), ('imptpl', t_imp_template), ('debts', t_debts), ('imptypes', t_imp_types), ('waiting', t_waiting), ('header', t_header), ('miss', t_miss), ('unused', t_unused), ('impheads', t_imp_heads), ('k1', t_k1), ('k3', t_k3), ('search', t_search), ('speed', t_speed), ('inside', t_inside), ('techinv', t_techinv), ('dups', t_dups), ('pricing', t_pricing), ('ownsup', t_owner_supply), ('boqorder', t_boq_order)]
 
 def main():
     from playwright.sync_api import sync_playwright
